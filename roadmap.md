@@ -26,4 +26,5 @@
 - [ ] Design Nr. 3 in den angemeldeten Admin- und Mitarbeiter-Seiten ansehen, endgültig entscheiden (2 oder 3) und Seite für Seite nachschärfen (wartet auf Server mit Anmeldung und Jennis Urteil)
 - [x] Anleitung/Skripte für vier Server (portalfuermitarbeiter.com): docs/NEUINSTANZ.md, ROLE=backend/frontend, WebID auf dem Landing-Server, Backup-Vorlage
 - [ ] Neues Portal auf den vier Servern tatsächlich einrichten und durchtesten (wartet auf Jenni: DNS-Einträge setzen, Skripte auf den Servern starten)
+- [ ] Unbekannten Ist-Zustand aller vier Server zuerst nur auslesen und danach die fehlenden Einrichtungsschritte bestimmen (wartet auf Jennis Diagnose-Ausgaben)
 - [ ] Auf dem Server prüfen: OpenAI-Schlüssel + Modell, Anosim-Abruf alle 30 s (Cron /api/public/sms-poll-cron), Code im Chat
