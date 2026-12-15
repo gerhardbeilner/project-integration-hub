@@ -2,10 +2,10 @@
 import { describe, it, expect } from "vitest";
 import {
   anredeFromHistory, buildFaqBlock, buildStatusBlock, buildStyleRules, findBannedPhrases, normalizeFaqEntries,
-  removeBannedSentences, resolveAnrede,
+  removeBannedSentences, resolveAnrede, anredeFromOwnMessages, pickStyleSamples, buildOwnStyleBlock, buildCorrectionBlock, formatMemoryEvents,
 } from "@/lib/reply-context";
 import { onboardingPosition } from "@/lib/onboarding-position";
-import { withTopReplyModel, TOP_REPLY_MODEL } from "@/lib/interview-engine.server";
+import { resolveAiModel, AI_MODEL } from "@/lib/interview-engine.server";
 
 describe("KI-Antworten: verbotene Floskeln", () => {
   it("erkennt die Floskeln aus der Negativ-Liste", () => {
@@ -33,19 +33,51 @@ describe("KI-Antworten: verbotene Floskeln", () => {
   });
 });
 
-describe("KI-Antworten: Anrede im Firmen-Tonfall", () => {
-  it("Firmen-Einstellung gewinnt gegen den Verlauf", () => {
-    expect(resolveAnrede("locker, per Du", "Sie")).toBe("Du");
-    expect(resolveAnrede("Sie-Form", "Du")).toBe("Sie");
+describe("KI-Antworten: Anrede und Stil kommen aus dem eigenen Chat", () => {
+  it("der eigene Schreibstil gewinnt gegen die Firmen-Einstellung", () => {
+    expect(resolveAnrede("Sie-Form", "Du")).toBe("Du");
+    expect(resolveAnrede("locker, per Du", "Sie")).toBe("Sie");
   });
-  it("ohne Firmen-Einstellung zählt der Verlauf, sonst Sie", () => {
-    expect(resolveAnrede(null, "Du")).toBe("Du");
+  it("ohne eigene Nachrichten zählt die Firmen-Einstellung, sonst Sie", () => {
+    expect(resolveAnrede("locker, per Du", null)).toBe("Du");
     expect(resolveAnrede("", null)).toBe("Sie");
   });
   it("liest die Anrede aus dem Verlauf", () => {
     expect(anredeFromHistory("Kannst du mir helfen?")).toBe("Du");
     expect(anredeFromHistory("Können Sie mir helfen?")).toBe("Sie");
     expect(anredeFromHistory("Hallo")).toBeNull();
+  });
+  it("erkennt die Anrede aus den eigenen Nachrichten", () => {
+    expect(anredeFromOwnMessages(["Hi Max, schick mir bitte deinen Ausweis.", "Passt dir morgen?"])).toBe("Du");
+    expect(anredeFromOwnMessages(["Bitte laden Sie Ihren Ausweis hoch.", "Ich melde mich bei Ihnen."])).toBe("Sie");
+    expect(anredeFromOwnMessages(["Alles klar, danke!"])).toBeNull();
+  });
+  it("nimmt nur echte eigene Nachrichten als Stilvorlage", () => {
+    const samples = pickStyleSamples(["ok", "✅ Verifizierung bestätigt!", "Hi Max, schick mir bitte deinen Ausweis.", "hi max, schick mir bitte deinen  ausweis.", "Top, dann bis morgen um 10!"]);
+    expect(samples).toEqual(["Hi Max, schick mir bitte deinen Ausweis.", "Top, dann bis morgen um 10!"]);
+    expect(buildOwnStyleBlock(samples, "chat")).toContain("1. Hi Max, schick mir bitte deinen Ausweis.");
+  });
+  it("zeigt deine Korrekturen als Vorher/Nachher", () => {
+    const block = buildCorrectionBlock([{ suggestion: "Guten Tag Herr Muster", finalText: "Hi Max" }, { suggestion: "", finalText: "x" }]);
+    expect(block).toBe("Vorschlag war: Guten Tag Herr Muster\nSo hast du es gesendet: Hi Max");
+  });
+});
+
+describe("KI-Gedächtnis: neue Ereignisse", () => {
+  it("mischt Chat und E-Mail zeitlich und lässt automatische Texte weg", () => {
+    const text = formatMemoryEvents([
+      { at: "2026-12-02T10:00:00Z", channel: "mail", fromContact: false, text: "Vertrag ist raus." },
+      { at: "2026-12-01T09:00:00Z", channel: "chat", fromContact: true, text: "Ich kann ab Januar." },
+      { at: "2026-12-01T09:05:00Z", channel: "chat", fromContact: false, text: "✅ Verifizierung bestätigt!" },
+    ]);
+    expect(text).toBe("2026-12-01 09:00 Chat PERSON: Ich kann ab Januar.\n2026-12-02 10:00 E-Mail WIR: Vertrag ist raus.");
+  });
+  it("behält bei Überlänge die neuesten Ereignisse", () => {
+    const text = formatMemoryEvents([
+      { at: "2026-12-01T09:00:00Z", channel: "chat", fromContact: true, text: "alt ".repeat(60) },
+      { at: "2026-12-02T09:00:00Z", channel: "chat", fromContact: true, text: "neu" },
+    ], 60);
+    expect(text).toBe("2026-12-02 09:00 Chat PERSON: neu");
   });
 });
 
@@ -74,13 +106,11 @@ describe("KI-Antworten: Stand und Firmen-Wissen im Prompt", () => {
   });
 });
 
-describe("KI-Antworten: Spitzenmodell", () => {
-  const openai = { apiKey: "k", model: "gpt-4.1", url: "u", provider: "openai" };
-  const gemini = { apiKey: "g", model: "gemini-2.5-flash", url: "u", provider: "gemini" };
-  it("setzt das Spitzenmodell vor den bisherigen OpenAI-Zugang und behält den Rückfall", () => {
-    expect(withTopReplyModel([openai, gemini], TOP_REPLY_MODEL).map((p) => p.model)).toEqual([TOP_REPLY_MODEL, "gpt-4.1", "gemini-2.5-flash"]);
+describe("KI-Modell: ein Anbieter, ein Modell", () => {
+  it("nutzt ohne Vorgabe das Standardmodell", () => {
+    expect(resolveAiModel({})).toBe(AI_MODEL);
   });
-  it("ändert nichts ohne OpenAI-Zugang", () => {
-    expect(withTopReplyModel([gemini], TOP_REPLY_MODEL)).toEqual([gemini]);
+  it("übernimmt die Vorgabe aus AI_MODEL", () => {
+    expect(resolveAiModel({ AI_MODEL: " gpt-x " })).toBe("gpt-x");
   });
 });

@@ -175,7 +175,7 @@ cd "$PROJECT_DIR"
   fi
 
   # Lead-Versand-Zeitplan anlegen, falls er fehlt (ohne ihn geht keine Lead-Mail raus)
-  if [ -f "$PROJECT_DIR/scripts/setup-lead-cron.sh" ] && ! crontab -l 2>/dev/null | grep -q 'portal-reminders-cron'; then
+  if [ -f "$PROJECT_DIR/scripts/setup-lead-cron.sh" ] && ! crontab -l 2>/dev/null | grep -q 'sms-poll-cron'; then
     log "Zusatz: Lead-Versand-Zeitplan einrichten..."
     REPO_DIR="$PROJECT_DIR" bash "$PROJECT_DIR/scripts/setup-lead-cron.sh" || warn "Lead-Zeitplan nicht eingerichtet."
   fi

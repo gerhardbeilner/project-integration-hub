@@ -21,3 +21,9 @@ echo "✓ Lead-Versand-Zeitplan aktiv (alle 10 Minuten, ${PORTAL_DOMAIN})"
 RURL="https://${PORTAL_DOMAIN}/api/public/portal-reminders-cron?key=${CRON_SECRET}"
 (crontab -l 2>/dev/null | grep -v 'portal-reminders-cron' || true; echo "7,22,37,52 * * * * curl -fsS \"$RURL\" >/dev/null 2>&1") | crontab -
 echo "✓ Portal-Erinnerungen aktiv (alle 15 Minuten, ${PORTAL_DOMAIN})"
+# SMS-Codes der Anosim-Nummern abholen, alle 30 Sekunden (zwei Einträge pro Minute).
+SURL="https://${PORTAL_DOMAIN}/api/public/sms-poll-cron?key=${CRON_SECRET}"
+(crontab -l 2>/dev/null | grep -v 'sms-poll-cron' || true
+ echo "* * * * * curl -fsS \"$SURL\" >/dev/null 2>&1"
+ echo "* * * * * sleep 30; curl -fsS \"$SURL\" >/dev/null 2>&1") | crontab -
+echo "✓ SMS-Abruf aktiv (alle 30 Sekunden, ${PORTAL_DOMAIN})"

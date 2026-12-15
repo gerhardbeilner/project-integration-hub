@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { pollAnosimSmsInternal } from "@/lib/sms-poll.functions";
 
 // Pollt Anosim-SMS und schreibt sie in sms_messages.
 // Aufruf alle 30 s via Cron auf VPS 2:
@@ -17,7 +16,8 @@ export const Route = createFileRoute("/api/public/sms-poll-cron")({
           return new Response("Unauthorized", { status: 401 });
         }
         try {
-          const result = await pollAnosimSmsInternal();
+          const { runSmsPoll } = await import("@/lib/sms-poll.server");
+          const result = await runSmsPoll();
           return Response.json({ ok: true, ...result });
         } catch (e: any) {
           return Response.json(

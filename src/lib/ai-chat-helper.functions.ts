@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeMailAddress } from "@/lib/lead-mailing";
-import { anredeFromHistory, resolveAnrede } from "@/lib/reply-context";
+import { anredeFromHistory, anredeFromOwnMessages, buildCorrectionBlock, buildOwnStyleBlock, pickStyleSamples, resolveAnrede } from "@/lib/reply-context";
 
 /** Vorschläge enthalten den Stand fremder Personen – nur für Administratoren. */
 async function assertAdmin(supabase: any, userId: string) {
@@ -33,33 +33,20 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const adminDb = supabaseAdmin as any;
     const { generateHumanReply } = await import("./ai-reply-engine.server");
-    const { analyzeStyle } = await import("./chat-style.server");
+    const { refreshContactMemory } = await import("./contact-memory.server");
 
     const recruiterName = data.teamLeaderName || "Teamleiter";
 
-    // Eigene bisherige Nachrichten an genau diesen Mitarbeiter (Stilquelle).
-    const { data: own } = await db
-      .from("chat_messages")
-      .select("message, created_at")
-      .eq("sender_id", context.userId)
-      .eq("receiver_id", data.userId)
-      .order("created_at", { ascending: false })
-      .limit(30);
-
-    let samples: string[] = ((own ?? []) as any[]).map((m) => String(m.message ?? "")).filter(Boolean);
-
-    // Neuer Mitarbeiter → allgemeiner Stil aus anderen Chats.
-    if (samples.length < 3) {
-      const { data: general } = await db
-        .from("chat_messages")
-        .select("message")
-        .eq("sender_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      samples = [...samples, ...((general ?? []) as any[]).map((m) => String(m.message ?? ""))].filter(Boolean);
-    }
-
-    const style = analyzeStyle(samples);
+    // Stilquelle: wie du selbst schreibst – zuerst an genau diese Person, dann allgemein.
+    const [{ data: own }, { data: general }] = await Promise.all([
+      db.from("chat_messages").select("message, is_system").eq("sender_id", context.userId).eq("receiver_id", data.userId)
+        .order("created_at", { ascending: false }).limit(40),
+      db.from("chat_messages").select("message, is_system").eq("sender_id", context.userId)
+        .order("created_at", { ascending: false }).limit(60),
+    ]);
+    const texts = (list: any[] | null) => (list ?? []).filter((m) => !m.is_system).map((m) => String(m.message ?? ""));
+    const personSamples = pickStyleSamples(texts(own as any[]), 8);
+    const samples = pickStyleSamples([...personSamples, ...texts(general as any[])], 12);
 
     // Vollständiger Chat-Verlauf (bis 60 Nachrichten) serverseitig laden.
     const { data: chatRows } = await adminDb
@@ -83,24 +70,23 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
     const peerEmail = ctx.email;
     const companyName = ctx.companyName;
     const faqBlock = ctx.faqBlock;
-    const anrede = resolveAnrede(ctx.tenantStyle, samples.length ? style.anrede : null);
+    // Anrede: so wie du mit dieser Person schreibst, sonst dein allgemeiner Stil, erst dann die Firma.
+    const ownAnrede = anredeFromOwnMessages(personSamples) ?? anredeFromOwnMessages(samples);
+    const anrede = resolveAnrede(ctx.tenantStyle, ownAnrede);
 
-    // Frühere Korrekturen als Lernbeispiele.
+    // Deine Änderungen an früheren Vorschlägen – die zu dieser Person zuerst.
     const { data: corrections } = await db
       .from("ai_style_corrections")
-      .select("suggestion, final_text")
+      .select("suggestion, final_text, target_user_id")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false })
-      .limit(5);
+      .limit(20);
+    const corr = ((corrections ?? []) as any[]).map((c) => ({ suggestion: String(c.suggestion ?? ""), finalText: String(c.final_text ?? ""), mine: c.target_user_id === data.userId }));
+    const correctionBlock = buildCorrectionBlock([...corr.filter((c) => c.mine), ...corr.filter((c) => !c.mine)]);
 
-    const correctionBlock = ((corrections ?? []) as any[])
-      .map((c) => `Vorschlag: ${String(c.suggestion).slice(0, 400)}\nDeine Fassung: ${String(c.final_text).slice(0, 400)}`)
-      .join("\n---\n");
-
-    const memoryKey = peerEmail ? normalizeMailAddress(peerEmail) : `user:${data.userId}`;
-    const { data: memRow } = await adminDb.from("contact_memories").select("summary").eq("peer_key", memoryKey).maybeSingle();
-
-    const styleBlock = `ERKANNTER SCHREIBSTIL:\n- Typische Länge: ~${style.avgLength} Zeichen (${style.sentenceStyle})\n- Begrüßung: ${style.greeting}\n- Grußformel: ${style.closing}\nSTILBEISPIELE:\n${style.examples.map((e) => `- ${e}`).join("\n") || "- (noch keine)"}`;
+    // Gedächtnis zu dieser Person: vor dem Vorschlag mit allem Neuen aus Chat und Postfach fortschreiben.
+    const memorySummary = await refreshContactMemory(adminDb, { email: peerEmail, userId: data.userId });
+    const styleBlock = buildOwnStyleBlock(samples, "chat");
 
     try {
       const suggestion = await generateHumanReply({
@@ -111,7 +97,7 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
         styleBlock,
         personContext: ctx.statusBlock,
         teamNotes: ctx.teamNotes,
-        memorySummary: String(memRow?.summary ?? ""),
+        memorySummary,
         faqBlock,
         correctionBlock,
         history,
@@ -120,10 +106,10 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
         currentDraft: data.currentDraft,
         refine: data.refine,
       });
-      return { suggestion: suggestion.trim(), style: style.anrede };
+      return { suggestion: suggestion.trim(), style: anrede };
     } catch (e: any) {
       console.error("[AI Suggestion] Error:", e);
-      return { suggestion: "", style: style.anrede, error: "Vorschlag konnte nicht erstellt werden." };
+      return { suggestion: "", style: anrede, error: "Vorschlag konnte nicht erstellt werden." };
     }
   });
 
@@ -147,10 +133,12 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
     const { generateHumanReply } = await import("./ai-reply-engine.server");
     const peer = normalizeMailAddress(data.peer);
 
-    const [{ data: mailRows }, { data: memRow }, { data: corrRows }] = await Promise.all([
+    const { refreshContactMemory } = await import("./contact-memory.server");
+    const [{ data: mailRows }, { data: ownMails }, { data: corrRows }] = await Promise.all([
       adminDb.from("lead_messages").select("direction, subject, body_text, created_at").ilike("peer_email", peer).order("created_at", { ascending: false }).limit(40),
-      adminDb.from("contact_memories").select("summary").eq("peer_key", peer).maybeSingle(),
-      adminDb.from("ai_style_corrections").select("suggestion, final_text").eq("author_id", context.userId).order("created_at", { ascending: false }).limit(5),
+      // Stilquelle fürs Postfach: deine zuletzt gesendeten Antworten (keine Massen- oder Lead-Mails).
+      adminDb.from("lead_messages").select("body_text, peer_email").eq("direction", "out").in("kind", ["employee", "other"]).order("created_at", { ascending: false }).limit(40),
+      adminDb.from("ai_style_corrections").select("suggestion, final_text").eq("author_id", context.userId).order("created_at", { ascending: false }).limit(8),
     ]);
 
     const history = ((mailRows ?? []) as any[]).reverse().map((m) => ({
@@ -165,9 +153,17 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
       email: peer, tenantId: data.tenantId ?? null, applicationId: data.applicationId ?? null, profileId: data.profileId ?? null,
     });
     const companyName = ctx.companyName;
-    const anrede = resolveAnrede(ctx.tenantStyle, anredeFromHistory(history.map((h) => h.text).join(" ")));
+    const ownTexts = ((ownMails ?? []) as any[]).filter((m) => m.body_text);
+    const toPeer = ownTexts.filter((m) => String(m.peer_email ?? "").toLowerCase() === peer).map((m) => String(m.body_text));
+    const samples = pickStyleSamples([...toPeer, ...ownTexts.map((m) => String(m.body_text))], 6);
+    // Anrede: wie du dieser Person bisher geschrieben hast, sonst wie sie schreibt, erst dann die Firma.
+    const anrede = resolveAnrede(
+      ctx.tenantStyle,
+      anredeFromOwnMessages(toPeer) ?? anredeFromHistory(history.map((h) => h.text).join(" ")) ?? anredeFromOwnMessages(samples),
+    );
     const faqBlock = ctx.faqBlock;
-    const correctionBlock = ((corrRows ?? []) as any[]).map((c) => `Vorschlag: ${String(c.suggestion).slice(0, 400)}\nKorrektur: ${String(c.final_text).slice(0, 400)}`).join("\n\n");
+    const correctionBlock = buildCorrectionBlock(((corrRows ?? []) as any[]).map((c) => ({ suggestion: String(c.suggestion ?? ""), finalText: String(c.final_text ?? "") })));
+    const memorySummary = await refreshContactMemory(adminDb, { email: peer, userId: ctx.userId });
 
     try {
       const suggestion = await generateHumanReply({
@@ -175,10 +171,10 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
         recruiterName: "Teamleitung",
         companyName,
         anrede,
-        styleBlock: `STIL: Seriöse, menschliche deutsche E-Mail-Kommunikation (${anrede}-Form), klar gegliedert mit Absätzen.`,
+        styleBlock: buildOwnStyleBlock(samples, "mail"),
         personContext: `E-Mail: ${peer}\n${ctx.statusBlock}`,
         teamNotes: ctx.teamNotes,
-        memorySummary: String(memRow?.summary ?? ""),
+        memorySummary,
         faqBlock,
         correctionBlock,
         history,
@@ -198,9 +194,9 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
 export const logAiCorrection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
-    targetUserId: z.string(),
-    suggestion: z.string().max(4000),
-    finalText: z.string().max(4000),
+    targetUserId: z.string().uuid().nullable(),
+    suggestion: z.string().max(6000),
+    finalText: z.string().max(6000),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const a = data.suggestion.trim();

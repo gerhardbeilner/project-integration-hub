@@ -43,6 +43,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Chat", url: "/admin/chat", icon: MessageCircle, badgeKey: "unreadChat" },
       { title: "Postfach", url: "/admin/postfach", icon: MessageCircle },
+      { title: "SMS-Nummern", url: "/admin/sms", icon: Phone },
       { title: "WhatsApp-Support", url: "/admin/whatsapp", icon: MessageCircle },
       { title: "WebID", url: "/admin/webid-sim", icon: ShieldCheck },
     ],

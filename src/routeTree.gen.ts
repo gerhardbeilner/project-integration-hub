@@ -14,6 +14,7 @@ import { Route as EmployeeRouteImport } from './routes/_employee'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BewerbungenRouteImport } from './routes/bewerbungen'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
+import { Route as DesignVorschauRouteImport } from './routes/design-vorschau'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as InterviewTestRouteImport } from './routes/interview-test'
 import { Route as LoginRouteImport } from './routes/login'
@@ -133,6 +134,11 @@ const BewerbungenRoute = BewerbungenRouteImport.update({
 const DatenschutzRoute = DatenschutzRouteImport.update({
   id: '/datenschutz',
   path: '/datenschutz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignVorschauRoute = DesignVorschauRouteImport.update({
+  id: '/design-vorschau',
+  path: '/design-vorschau',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImpressumRoute = ImpressumRouteImport.update({
@@ -636,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/bewerbungen': typeof BewerbungenRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/design-vorschau': typeof DesignVorschauRoute
   '/impressum': typeof ImpressumRoute
   '/interview-test': typeof InterviewTestRoute
   '/login': typeof LoginRoute
@@ -737,6 +744,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bewerbungen': typeof BewerbungenRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/design-vorschau': typeof DesignVorschauRoute
   '/impressum': typeof ImpressumRoute
   '/interview-test': typeof InterviewTestRoute
   '/login': typeof LoginRoute
@@ -841,6 +849,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/bewerbungen': typeof BewerbungenRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/design-vorschau': typeof DesignVorschauRoute
   '/impressum': typeof ImpressumRoute
   '/interview-test': typeof InterviewTestRoute
   '/login': typeof LoginRoute
@@ -945,6 +954,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bewerbungen'
     | '/datenschutz'
+    | '/design-vorschau'
     | '/impressum'
     | '/interview-test'
     | '/login'
@@ -1046,6 +1056,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bewerbungen'
     | '/datenschutz'
+    | '/design-vorschau'
     | '/impressum'
     | '/interview-test'
     | '/login'
@@ -1149,6 +1160,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bewerbungen'
     | '/datenschutz'
+    | '/design-vorschau'
     | '/impressum'
     | '/interview-test'
     | '/login'
@@ -1253,6 +1265,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   BewerbungenRoute: typeof BewerbungenRoute
   DatenschutzRoute: typeof DatenschutzRoute
+  DesignVorschauRoute: typeof DesignVorschauRoute
   ImpressumRoute: typeof ImpressumRoute
   InterviewTestRoute: typeof InterviewTestRoute
   LoginRoute: typeof LoginRoute
@@ -1329,6 +1342,13 @@ declare module '@tanstack/react-router' {
       path: '/datenschutz'
       fullPath: '/datenschutz'
       preLoaderRoute: typeof DatenschutzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/design-vorschau': {
+      id: '/design-vorschau'
+      path: '/design-vorschau'
+      fullPath: '/design-vorschau'
+      preLoaderRoute: typeof DesignVorschauRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/impressum': {
@@ -2164,6 +2184,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   BewerbungenRoute: BewerbungenRoute,
   DatenschutzRoute: DatenschutzRoute,
+  DesignVorschauRoute: DesignVorschauRoute,
   ImpressumRoute: ImpressumRoute,
   InterviewTestRoute: InterviewTestRoute,
   LoginRoute: LoginRoute,

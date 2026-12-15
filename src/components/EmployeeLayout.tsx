@@ -1,4 +1,6 @@
 import { Outlet, useNavigate, useLocation } from "@/lib/router-compat";
+import { useServerFn } from "@tanstack/react-start";
+import { pollAnosimSms } from "@/lib/sms-poll.functions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { GuidedOnboarding, HeaderHelpButton } from "@/components/GuidedOnboarding";
@@ -105,6 +107,7 @@ export default function EmployeeLayout() {
   const [kycOpen, setKycOpen] = useState(false);
   const [checkedPath, setCheckedPath] = useState<string | null>(null);
   const [smsVisible, setSmsVisible] = useState(false);
+  const pollSmsNow = useServerFn(pollAnosimSms);
 
   useEffect(() => {
     if (!loading && !user) navigate("/login");
@@ -177,6 +180,21 @@ export default function EmployeeLayout() {
     const interval = setInterval(refresh, 30000);
     return () => { cancelled = true; clearInterval(interval); };
   }, [user]);
+
+  // Solange eine Nummer zugewiesen ist, alle 10 Sekunden neue SMS abholen –
+  // der Code steht dann ohne Warten auf den Minuten-Abruf im Chat.
+  useEffect(() => {
+    if (!user || !smsVisible) return;
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try { await pollSmsNow(); } catch { /* der Server-Abruf läuft unabhängig weiter */ } finally { busy = false; }
+    };
+    void tick();
+    const interval = setInterval(tick, 10000);
+    return () => clearInterval(interval);
+  }, [user, smsVisible, pollSmsNow]);
 
   useEffect(() => {
     if (statusLoading || !employeeStatus) return;

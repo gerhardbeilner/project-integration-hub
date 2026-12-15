@@ -10,6 +10,7 @@ import { translateAuthError } from "@/lib/auth-errors";
 import { Lock, Save, Bot, ArrowRight, Building2, History, Server, FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminFaqPage } from "@/components/admin/OnboardingFaqSettings";
+import { AiKeyCard } from "@/components/admin/AiKeyCard";
 
 export const Route = createFileRoute("/admin/settings")({
   validateSearch: (s: Record<string, unknown>): { section?: string } => ({ ...(typeof s['section'] === 'string' ? { section: s['section'] } : {}) }),
@@ -40,14 +41,15 @@ function AdminSettingsPage() {
   };
   return <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
     <div><h1 className="text-2xl font-heading font-semibold">Einstellungen</h1><p className="text-sm text-muted-foreground mt-1">Firmen, Wissen für den Start und dein Konto.</p></div>
-    <Tabs value={['firmen','faq','auftraege','konto'].includes(section ?? '') ? section : 'firmen'} onValueChange={(value) => navigate({ to: '.', search: { section: value } })}>
-      <TabsList className="flex flex-wrap h-auto gap-1"><TabsTrigger value="firmen">Firmen &amp; Domains</TabsTrigger><TabsTrigger value="faq">Onboarding-FAQ</TabsTrigger><TabsTrigger value="auftraege">Aufträge &amp; Bots</TabsTrigger><TabsTrigger value="konto">Konto</TabsTrigger></TabsList>
+    <Tabs value={['firmen','faq','auftraege','ki','konto'].includes(section ?? '') ? section : 'firmen'} onValueChange={(value) => navigate({ to: '.', search: { section: value } })}>
+      <TabsList className="flex flex-wrap h-auto gap-1"><TabsTrigger value="firmen">Firmen &amp; Domains</TabsTrigger><TabsTrigger value="faq">Onboarding-FAQ</TabsTrigger><TabsTrigger value="auftraege">Aufträge &amp; Bots</TabsTrigger><TabsTrigger value="ki">KI</TabsTrigger><TabsTrigger value="konto">Konto</TabsTrigger></TabsList>
       <TabsContent value="firmen" className="mt-5 grid sm:grid-cols-2 gap-4">
         <Tile to="/admin/tenants" title="Firmen & Domains" desc="Firmendaten, Logo, Absender und Startauftrag" icon={Building2} />
         <Tile to="/admin/infrastructure" title="Infrastruktur" desc="Server und bestehende Websites verwalten" icon={Server} />
       </TabsContent>
       <TabsContent value="faq" className="mt-5"><AdminFaqPage /></TabsContent>
       <TabsContent value="auftraege" className="mt-5 grid sm:grid-cols-2 gap-4"><Tile to="/admin/tasks" title="Auftrags-Vorlagen" desc="Aufträge und Schritte pflegen" icon={FileText} /><Tile to="/admin/bots" title="Automatisierung / Bots" desc="Läufe und Admin-Übergaben verwalten" icon={Bot} /></TabsContent>
+      <TabsContent value="ki" className="mt-5 space-y-4"><AiKeyCard /></TabsContent>
       <TabsContent value="konto" className="mt-5 space-y-4"><Tile to="/admin/activity" title="Protokoll" desc="Aktivitäten im Admin-Portal" icon={History} />
         <Card><CardHeader><CardTitle className="text-base flex items-center gap-2"><Lock className="h-4 w-4" />Passwort ändern</CardTitle></CardHeader><CardContent className="space-y-4 max-w-md">
           <div className="space-y-2"><Label htmlFor="new-password">Neues Passwort</Label><Input id="new-password" type="password" autoComplete="new-password" value={newPw} onChange={e => setNewPw(e.target.value)} /></div>

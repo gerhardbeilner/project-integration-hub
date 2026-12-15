@@ -12,7 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { AttachmentPicker, AttachmentList, type PendingAttachment } from "@/components/mail/MailAttachments";
 import { syncInbox, setThreadHandled, sendPortalMail, getMailComposeContext } from "@/lib/lead-mailing.functions";
 import { listMailFolders, createMailFolder, renameMailFolder, deleteMailFolder, assignThreadFolder } from "@/lib/postfach-tools.functions";
-import { getMailAiSuggestion } from "@/lib/ai-chat-helper.functions";
+import { getMailAiSuggestion, logAiCorrection } from "@/lib/ai-chat-helper.functions";
 import { type MailFolder } from "@/components/mail/PostfachFoldersBar";
 import { PostfachContractDialog } from "@/components/mail/PostfachContractDialog";
 import { AiReplyTools, type RefineMode } from "@/components/ai/AiReplyTools";
@@ -109,6 +109,9 @@ function PostfachPage() {
   const deleteFolderFn = useServerFn(deleteMailFolder);
   const assignFolderFn = useServerFn(assignThreadFolder);
   const mailAiFn = useServerFn(getMailAiSuggestion);
+  const logCorrectionFn = useServerFn(logAiCorrection);
+  /** Letzter KI-Entwurf – beim Senden wird deine Änderung daran als Stil-Beispiel gemerkt. */
+  const lastSuggestionRef = useRef<string | null>(null);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -220,7 +223,7 @@ function PostfachPage() {
           refine: opts?.refine,
         },
       });
-      if (res.suggestion) setText(res.suggestion);
+      if (res.suggestion) { lastSuggestionRef.current = res.suggestion; setText(res.suggestion); }
       else toast.error((res as any).error ?? "Entwurf konnte nicht erstellt werden.");
     } catch (e: any) { toast.error(e?.message ?? "Entwurf fehlgeschlagen"); }
     finally { setGeneratingAi(false); }
@@ -233,6 +236,10 @@ function PostfachPage() {
     setSending(true);
     try {
       await sendWithOverride((override) => sendFn({ data: { to: selected.peer, tenantId, subject, text, profileId: selected.profile_id, applicationId: selected.application_id, override, attachments: files.map(({ name, type, data }) => ({ name, type, data })) } }));
+      if (lastSuggestionRef.current && lastSuggestionRef.current.trim() !== text.trim()) {
+        void logCorrectionFn({ data: { targetUserId: null, suggestion: lastSuggestionRef.current.slice(0, 6000), finalText: text.slice(0, 6000) } }).catch(() => {});
+      }
+      lastSuggestionRef.current = null;
       if (autoMoveContractFolder) {
         const contractFolder = folders.find((f) => /arbeitsvertrag/i.test(f.name));
         if (contractFolder) {

@@ -1,15 +1,11 @@
 // Geteilte Helfer für das KI-Bewerbungsgespräch (Chat + Voice).
-// Liest AI-Credentials aus system_settings, ruft Gemini/APInet auf,
+// Liest den OpenAI-Schlüssel aus system_settings, ruft OpenAI auf,
 // berechnet Zusammenfassung + Score, schreibt Application-Status zurück
 // und triggert die Registrierungseinladung bei „invite".
 
 import { buildInterviewFactsBlock, buildTeamNotesBlock } from "./interview-facts";
 
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-const APINET_URL = "https://apinet.cloud/v1/chat/completions";
-const DEFAULT_MODEL = "gemini-2.5-flash";
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
-const OPENAI_MODEL = "gpt-4.1";
 
 export const DEFAULT_INTERVIEW_PROMPT = `Du bist {recruiter}, HR-Leiter von {company}. Du führst ein persönliches Erstgespräch mit einer Bewerberin oder einem Bewerber. Nimm dir so viel Zeit, wie das Gespräch braucht — Qualität geht vor Kürze.
 
@@ -105,164 +101,77 @@ export type InterviewContext = {
   brandingFirstName: string;
 };
 
-export type AiProvider = { apiKey: string; model: string; url: string; provider: string };
+export type AiProvider = { apiKey: string; model: string; url: string; provider: "openai" };
 
-/** Spitzenmodell für Antwortentwürfe in Chat und Postfach; per AI_REPLY_MODEL überschreibbar. */
-export const TOP_REPLY_MODEL = "gpt-5.1";
+/** Das eine Modell für alle KI-Aufgaben im Portal; per AI_MODEL überschreibbar. */
+export const AI_MODEL = "gpt-5.1";
 
-/**
- * Qualität "top": vor den OpenAI-Zugang wird derselbe Zugang mit dem Spitzenmodell gesetzt.
- * Kennt der Schlüssel das Modell nicht, greift automatisch die bisherige Reihenfolge.
- */
-export function withTopReplyModel(providers: AiProvider[], topModel: string): AiProvider[] {
-  const model = topModel.trim();
-  const out: AiProvider[] = [];
-  for (const p of providers) {
-    if (p.provider === "openai" && model && p.model !== model) out.push({ ...p, model });
-    out.push(p);
-  }
-  return out;
+/** Modellname aus der Umgebung (AI_MODEL, früher AI_REPLY_MODEL) oder der Standard. */
+export function resolveAiModel(env: Record<string, string | undefined>): string {
+  return (env["AI_MODEL"] ?? "").trim() || (env["AI_REPLY_MODEL"] ?? "").trim() || AI_MODEL;
 }
 
-/**
- * Liest ALLE eingerichteten KI-Anbieter. Reihenfolge = Fallback-Reihenfolge:
- * Offizielle Anbieter zuerst (OpenAI, dann Google Gemini direkt), apinet.cloud zuletzt als Ersatz.
- */
-async function loadAiProviders(): Promise<AiProvider[]> {
+/** Genau ein Zugang: OpenAI. Es gibt bewusst keinen Ersatzanbieter und kein Ersatzmodell. */
+async function loadAiProvider(): Promise<AiProvider> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("system_settings")
-    .select("openai_api_key, gemini_api_key, gemini_model, apinet_api_key, apinet_model")
+    .select("openai_api_key")
     .eq("id", 1)
     .maybeSingle();
   if (error) throw new Error(`system_settings: ${error.message}`);
-  const providers: AiProvider[] = [];
-  const openaiKey = (data as any)?.openai_api_key?.trim();
-  if (openaiKey) {
-    providers.push({ apiKey: openaiKey, model: OPENAI_MODEL, url: OPENAI_URL, provider: "openai" });
-  }
-  const apinetKey = (data as any)?.apinet_api_key?.trim();
-  const geminiKey = (data as any)?.gemini_api_key?.trim();
-  if (geminiKey) {
-    providers.push({
-      apiKey: geminiKey,
-      model: (data as any)?.gemini_model?.trim() || DEFAULT_MODEL,
-      url: GEMINI_URL,
-      provider: "gemini",
-    });
-  }
-  if (apinetKey) {
-    providers.push({
-      apiKey: apinetKey,
-      model: (data as any)?.apinet_model?.trim() || DEFAULT_MODEL,
-      url: APINET_URL,
-      provider: "apinet",
-    });
-  }
-  if (providers.length === 0) throw new Error("Kein AI API Key gesetzt (Admin → AI Settings).");
-  return providers;
+  const apiKey = String((data as any)?.openai_api_key ?? "").trim();
+  if (!apiKey) throw new Error("Kein OpenAI-Schlüssel hinterlegt (Admin → Einstellungen → KI).");
+  return { apiKey, model: resolveAiModel(process.env), url: OPENAI_URL, provider: "openai" };
 }
 
-async function callOneProvider(
+async function callOpenAi(
   p: AiProvider,
   messages: Array<{ role: string; content: string }>,
   opts?: { jsonMode?: boolean },
-  attempts = 3,
 ): Promise<string> {
-  const isApinetNativeGemini = p.provider === "apinet" && /^gemini-/i.test(p.model);
+  const body: Record<string, unknown> = { model: p.model, messages };
+  if (opts?.jsonMode) body["response_format"] = { type: "json_object" };
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${p.apiKey}` };
+  const attempts = 3;
 
-  let url: string;
-  let body: any;
-  let headers: Record<string, string>;
-
-  if (isApinetNativeGemini) {
-    const systemMsgs = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
-    const contents = messages
-      .filter((m) => m.role !== "system")
-      .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
-    // Native Gemini akzeptiert keinen Request, der nur aus system_instruction besteht.
-    if (contents.length === 0) {
-      contents.push({ role: "user", parts: [{ text: "Bitte beginne nun." }] });
-    }
-    url = `https://apinet.cloud/v1beta/models/${encodeURIComponent(p.model)}:generateContent`;
-    body = { contents };
-    if (systemMsgs) body.system_instruction = { parts: [{ text: systemMsgs }] };
-    if (opts?.jsonMode) body.generationConfig = { responseMimeType: "application/json" };
-    headers = { "Content-Type": "application/json", "x-goog-api-key": p.apiKey, Authorization: `Bearer ${p.apiKey}` };
-  } else {
-    url = p.url;
-    body = { model: p.model, messages };
-    if (opts?.jsonMode) body.response_format = { type: "json_object" };
-    headers = { "Content-Type": "application/json", Authorization: `Bearer ${p.apiKey}` };
-  }
-
-  // Retry bei transienten 5xx / 429 / Netzwerkproblemen (z.B. apinet upstream_timeout).
+  // Wiederholung nur bei vorübergehenden Störungen (5xx / 429 / Netzwerk) – immer dasselbe Modell.
   for (let attempt = 1; attempt <= attempts; attempt++) {
     let res: Response;
     try {
-      res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+      res = await fetch(p.url, { method: "POST", headers, body: JSON.stringify(body) });
     } catch (e: any) {
-      console.warn(`[interview] ${p.provider} Netzwerkfehler Versuch ${attempt}:`, e?.message);
+      console.warn(`[ai] Netzwerkfehler Versuch ${attempt}:`, e?.message);
       if (attempt < attempts) {
         await new Promise((r) => setTimeout(r, 400 * attempt));
         continue;
       }
-      throw new Error(`${p.provider} network: ${e?.message ?? "fetch failed"}`);
+      throw new Error(`openai network: ${e?.message ?? "fetch failed"}`);
     }
     if (res.ok) {
       const data = (await res.json()) as any;
-      if (isApinetNativeGemini) {
-        const parts = data?.candidates?.[0]?.content?.parts;
-        const text = Array.isArray(parts) ? parts.map((x: any) => x?.text ?? "").join("") : "";
-        if (!text) throw new Error("empty_ai_response");
-        return text;
-      }
       const content = data?.choices?.[0]?.message?.content;
       if (typeof content !== "string" || !content) throw new Error("empty_ai_response");
       return content;
     }
     if (res.status < 500 && res.status !== 429) {
-      // Nicht wiederholbar (z.B. 401/400) — weitergeben, damit der Fallback-Anbieter greift.
-      throw new Error(`${p.provider} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      throw new Error(`openai ${res.status} (${p.model}): ${(await res.text()).slice(0, 300)}`);
     }
     const errTxt = (await res.text()).slice(0, 200);
-    console.warn(`[interview] ${p.provider} ${res.status} Versuch ${attempt}: ${errTxt}`);
-    if (attempt < 3) await new Promise((r) => setTimeout(r, 400 * attempt));
+    console.warn(`[ai] openai ${res.status} Versuch ${attempt}: ${errTxt}`);
+    if (attempt < attempts) await new Promise((r) => setTimeout(r, 400 * attempt));
     else throw new Error(`upstream_unavailable:${res.status}`);
   }
   throw new Error("upstream_unreachable");
 }
 
-/**
- * Ruft das KI-Modell auf. Fällt apinet.cloud automatisch auf den direkten
- * Gemini-Zugang zurück, wenn der erste Anbieter dauerhaft nicht antwortet.
- */
+/** Ruft das KI-Modell auf: ein Anbieter (OpenAI), ein Modell, kein Rückfall. */
 export async function callGateway(
   messages: Array<{ role: string; content: string }>,
-  opts?: { jsonMode?: boolean; quality?: "top" },
+  opts?: { jsonMode?: boolean },
 ): Promise<string> {
-  const configured = await loadAiProviders();
-  const providers = opts?.quality === "top"
-    ? withTopReplyModel(configured, (process.env["AI_REPLY_MODEL"] ?? "").trim() || TOP_REPLY_MODEL)
-    : configured;
-  let lastErr: unknown;
-  for (const p of providers) {
-    try {
-      // Solange ein Ersatzanbieter verfügbar ist, nicht alle 3 Versuche am
-      // ersten Anbieter hängen — sonst läuft die Gesamtzeit ins 100-Sekunden-Limit.
-      const attempts = providers.length > 1 && p !== providers[providers.length - 1] ? 2 : 3;
-      return await callOneProvider(p, messages, opts, attempts);
-    } catch (e) {
-      lastErr = e;
-      console.error(
-        `[interview] Anbieter ${p.provider} (${p.model}) fehlgeschlagen` +
-          `${providers.length > 1 ? " — nächster Anbieter wird versucht" : ""}:`,
-        (e as any)?.message,
-      );
-      if (providers.length > 1) await new Promise((r) => setTimeout(r, 250));
-    }
-  }
-  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+  const provider = await loadAiProvider();
+  return callOpenAi(provider, messages, opts);
 }
 
 /** Holt das JSON-Objekt aus einer Modellantwort (Codeblöcke/Vortext tolerant). */

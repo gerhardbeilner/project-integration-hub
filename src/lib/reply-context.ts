@@ -48,9 +48,81 @@ export function anredeFromTenantStyle(style: string | null | undefined): Anrede 
   return du ? "Du" : "Sie";
 }
 
-/** Firmen-Tonfall gewinnt; sonst die Anrede aus dem Verlauf; ohne Hinweis immer „Sie“. */
-export function resolveAnrede(tenantStyle: string | null | undefined, historyAnrede: Anrede | null): Anrede {
-  return anredeFromTenantStyle(tenantStyle) ?? historyAnrede ?? "Sie";
+/**
+ * So wie du selbst mit der Person schreibst, gewinnt. Erst ohne eigene Nachrichten zählt
+ * die Firmen-Einstellung, ohne jeden Hinweis immer „Sie“.
+ */
+export function resolveAnrede(tenantStyle: string | null | undefined, ownAnrede: Anrede | null): Anrede {
+  return ownAnrede ?? anredeFromTenantStyle(tenantStyle) ?? "Sie";
+}
+
+/** Anrede aus den eigenen Nachrichten (Mehrheit entscheidet); null, wenn nichts erkennbar ist. */
+export function anredeFromOwnMessages(samples: string[]): Anrede | null {
+  const joined = samples.join("\n");
+  const du = (joined.match(/\b(du|dich|dir|dein|deine|deinen|deinem|deiner)\b/gi) ?? []).length;
+  // „Sie“ zählt nur mitten im Satz – am Satzanfang kann es auch die dritte Person sein.
+  const sie = (joined.match(/\b(Ihnen|Ihre[nmr]?)\b/g) ?? []).length + (joined.match(/(?<=[a-zäöüß,] )Sie\b/g) ?? []).length;
+  if (du === sie) return null;
+  return du > sie ? "Du" : "Sie";
+}
+
+const AUTO_PREFIX = /^(✅|🎓|📋|💰|⚠️|🎉|📅|✍️|📩|🔐|🤖|\[ESCALATE\]|Neuer Auftrag:)/;
+
+/**
+ * Echte eigene Nachrichten als Stilvorlage: automatische Texte, Dubletten und Ein-Wort-Antworten
+ * fallen weg, die Reihenfolge (zuerst die an genau diese Person) bleibt erhalten.
+ */
+export function pickStyleSamples(messages: string[], max = 12): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of messages) {
+    const text = raw.replace(/\s+\n/g, "\n").trim();
+    if (text.length < 12 || AUTO_PREFIX.test(text)) continue;
+    const key = text.toLowerCase().replace(/\s+/g, " ");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text.slice(0, 500));
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Stil-Block für den Prompt: die eigenen Nachrichten sind das Vorbild, nicht eine Firmen-Einstellung. */
+export function buildOwnStyleBlock(samples: string[], channel: "chat" | "mail"): string {
+  if (samples.length === 0) {
+    return channel === "mail"
+      ? "DEIN STIL: Noch keine eigenen E-Mails vorhanden – schreib sachlich, knapp und menschlich."
+      : "DEIN STIL: Noch keine eigenen Nachrichten vorhanden – schreib knapp, direkt und menschlich.";
+  }
+  const avg = Math.round(samples.reduce((n, t) => n + t.length, 0) / samples.length);
+  return `DEIN STIL – so schreibst du selbst (echte eigene ${channel === "mail" ? "E-Mails" : "Chat-Nachrichten"}, die ersten gingen an genau diese Person):
+${samples.map((t, i) => `${i + 1}. ${t.replace(/\n+/g, " ⏎ ")}`).join("\n")}
+Übernimm daraus Wortwahl, Satzlänge (im Schnitt ~${avg} Zeichen), Begrüßung, Abschluss, Emojis und Anrede. Kopiere keine Inhalte, nur die Art zu schreiben.`;
+}
+
+export interface StyleCorrection { suggestion: string; finalText: string }
+
+/** Deine Änderungen an früheren Vorschlägen – das stärkste Signal, wie es klingen soll. */
+export function buildCorrectionBlock(corrections: StyleCorrection[], max = 6): string {
+  return corrections
+    .filter((c) => c.suggestion.trim() && c.finalText.trim())
+    .slice(0, max)
+    .map((c) => `Vorschlag war: ${c.suggestion.trim().slice(0, 400)}\nSo hast du es gesendet: ${c.finalText.trim().slice(0, 400)}`)
+    .join("\n---\n");
+}
+
+export interface MemoryEvent { at: string; channel: "chat" | "mail"; fromContact: boolean; text: string }
+
+/** Neue Ereignisse (Chat und Postfach gemischt) als Text für das Personen-Gedächtnis, älteste zuerst. */
+export function formatMemoryEvents(events: MemoryEvent[], maxChars = 6000): string {
+  const sorted = events
+    .filter((e) => e.text.trim() && !AUTO_PREFIX.test(e.text.trim()))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const lines = sorted.map((e) => `${e.at.slice(0, 16).replace("T", " ")} ${e.channel === "mail" ? "E-Mail" : "Chat"} ${e.fromContact ? "PERSON" : "WIR"}: ${e.text.replace(/\s+/g, " ").trim().slice(0, 500)}`);
+  let out = lines.join("\n");
+  // Zu lang? Dann zählen die neuesten Ereignisse.
+  while (out.length > maxChars && lines.length > 1) { lines.shift(); out = lines.join("\n"); }
+  return out.slice(-maxChars);
 }
 
 export function anredeFromHistory(text: string): Anrede | null {
@@ -63,7 +135,7 @@ export function anredeFromHistory(text: string): Anrede | null {
 
 export function buildStyleRules(anrede: Anrede, channel: "chat" | "mail"): string {
   return `STIL-REGELN (verbindlich):
-- Anrede durchgehend „${anrede}“ – das ist der Tonfall der Firma. Niemals mischen.
+- Anrede durchgehend „${anrede}“ – so schreibst du mit dieser Person. Niemals mischen.
 - Erster Satz = die Antwort oder der nächste Schritt. Kein Einleitungssatz, kein Dank für die Nachricht.
 - Kurze, direkte Sätze. Sag konkret, was die Person jetzt tun soll und wo im Portal.
 - Geh auf den Stand der Person ein (siehe STAND DER PERSON): nichts erklären, was schon erledigt ist; genau den fehlenden Schritt nennen.

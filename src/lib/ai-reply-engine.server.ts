@@ -6,8 +6,8 @@ import { callGateway } from "./interview-engine.server";
 import { buildInterviewFactsBlock, buildTeamNotesBlock } from "./interview-facts";
 import { buildStyleRules, findBannedPhrases, removeBannedSentences } from "./reply-context";
 
-/** Antwortentwürfe laufen immer über das Spitzenmodell (mit automatischem Rückfall). */
-const top = (messages: Array<{ role: string; content: string }>) => callGateway(messages, { quality: "top" });
+/** Ein Modell für alle Schritte – ohne Ersatzmodell. */
+const top = (messages: Array<{ role: string; content: string }>) => callGateway(messages);
 
 export type RefineMode = "shorter" | "longer" | "formal" | "casual" | "followup";
 
@@ -91,10 +91,10 @@ REGELN:
 - Antworte NUR mit dem fertigen Nachrichtentext.
 
 ${input.personContext ? `STAND DER PERSON (aktuell aus dem Portal, verbindlich):\n${input.personContext}\n` : ""}
-${input.memorySummary ? `WAS WIR BEREITS WISSEN (kanalübergreifende Erinnerung):\n${input.memorySummary}\n` : ""}
+${input.memorySummary ? `GEDÄCHTNIS ZU DIESER PERSON (aus Chat und Postfach, bereits Besprochenes nicht erneut fragen):\n${input.memorySummary}\n` : ""}
 ${analysis ? `ANALYSE DER OFFENEN PUNKTE:\n${analysis}\n` : ""}
 ${input.faqBlock ? `FIRMEN-WISSEN (FAQ der Firma – Antworten daraus übernehmen, nichts dazuerfinden):\n${input.faqBlock}\n` : ""}
-${input.correctionBlock ? `FRÜHERE KORREKTUREN (daraus lernen):\n${input.correctionBlock}\n` : ""}
+${input.correctionBlock ? `DEINE KORREKTUREN an früheren Vorschlägen (wichtigstes Stil-Signal – schreib gleich so, wie die gesendete Fassung klingt):\n${input.correctionBlock}\n` : ""}
 ${teamNotes}
 ${factsBlock}`;
 
@@ -152,36 +152,41 @@ Wenn der Entwurf schon sehr gut ist, gib ihn unverändert zurück. Sonst gib dir
   return result;
 }
 
-/** Aktualisiert die kurze kanalübergreifende Erinnerung („Was wir wissen“) für eine Person. */
+/**
+ * Schreibt das Gedächtnis zu einer Person fort und gibt die neue Notiz zurück
+ * (leer, wenn nichts gespeichert wurde – dann gilt die bisherige Notiz weiter).
+ */
 export async function updateContactMemoryServer(
   db: any,
   peerKey: string,
-  newEvent: string,
-): Promise<void> {
+  newEvents: string,
+): Promise<string> {
   const key = peerKey.trim().toLowerCase();
-  if (!key || !newEvent.trim()) return;
+  if (!key || !newEvents.trim()) return "";
   try {
     const { data: existing } = await db.from("contact_memories").select("summary").eq("peer_key", key).maybeSingle();
     const prev = String(existing?.summary ?? "");
     const updated = await callGateway([
       {
         role: "system",
-        content: `Pflege eine sehr knappe, sachliche Notiz („Was wir wissen“) über einen Bewerber/Mitarbeiter (max. 6 kurze Stichpunkte auf Deutsch).
-Halte nur Fakten fest: vorgeschlagene/vereinbarte Termine, Beschäftigungsmodell, Interesse/Absage, versendeter Vertrag, offene Fragen.
-Aktualisiere veraltete Punkte statt zu doppeln. Keine Floskeln, nur Stichpunkte.`,
+        content: `Du pflegst das Gedächtnis zu einer Person (Bewerber oder Mitarbeiter) für das Team: höchstens 10 kurze Stichpunkte auf Deutsch.
+Halte nur Belegtes fest: vereinbarte oder vorgeschlagene Termine, Beschäftigungsmodell und Stunden, Zusagen von uns, Zusagen der Person, offene Fragen, Probleme (z. B. Ausweis abgelehnt), persönliche Umstände, die die Person selbst genannt hat, und wie wir mit ihr schreiben (Du/Sie, Ton).
+Aktualisiere veraltete Punkte statt zu doppeln, streiche Erledigtes. Keine Vermutungen, keine Floskeln, nur Stichpunkte mit „- “.`,
       },
       {
         role: "user",
-        content: `BISHERIGE NOTIZ:\n${prev || "(leer)"}\n\nNEUE NACHRICHT:\n${newEvent.slice(0, 2000)}`,
+        content: `BISHERIGES GEDÄCHTNIS:\n${prev || "(leer)"}\n\nNEU SEIT DEM LETZTEN STAND:\n${newEvents.slice(0, 6000)}`,
       },
     ]);
-    if (updated.trim()) {
-      await db.from("contact_memories").upsert(
-        { peer_key: key, summary: updated.trim().slice(0, 3500), updated_at: new Date().toISOString() },
-        { onConflict: "peer_key" },
-      );
-    }
+    const summary = updated.trim().slice(0, 3500);
+    if (!summary) return "";
+    await db.from("contact_memories").upsert(
+      { peer_key: key, summary, updated_at: new Date().toISOString() },
+      { onConflict: "peer_key" },
+    );
+    return summary;
   } catch {
-    // Erinnerung ist Best-Effort und blockiert niemals den Versand.
+    // Das Gedächtnis ist Best-Effort und blockiert niemals einen Vorschlag.
+    return "";
   }
 }
