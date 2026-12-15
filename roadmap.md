@@ -24,5 +24,6 @@
 - [x] SMS-Nummern (Anosim): /admin/sms, Zuweisung, Code sofort im Mitarbeiter-Chat
 - [x] Design-Relaunch: Nr. 3 „Fintech Dashboard“ zum Testen portalweit eingestellt (Nr. 2 „Clean Minimal“ war kurz aktiv, Werte liegen in src/lib/design-directions.ts)
 - [ ] Design Nr. 3 in den angemeldeten Admin- und Mitarbeiter-Seiten ansehen, endgültig entscheiden (2 oder 3) und Seite für Seite nachschärfen (wartet auf Server mit Anmeldung und Jennis Urteil)
-- [ ] Neues Portal auf vier Servern frisch aufsetzen: Frontend, Backend, Backup, Landing-Server (dort läuft auch WebID); leere Datenbank, keine Altdaten. Anleitung/Skripte an diese Aufteilung anpassen (docs/NEUINSTANZ.md beschreibt bisher zwei Server) – wartet auf Domains/Adressen der Server
+- [x] Anleitung/Skripte für vier Server (portalfuermitarbeiter.com): docs/NEUINSTANZ.md, ROLE=backend/frontend, WebID auf dem Landing-Server, Backup-Vorlage
+- [ ] Neues Portal auf den vier Servern tatsächlich einrichten und durchtesten (wartet auf Jenni: DNS-Einträge setzen, Skripte auf den Servern starten)
 - [ ] Auf dem Server prüfen: OpenAI-Schlüssel + Modell, Anosim-Abruf alle 30 s (Cron /api/public/sms-poll-cron), Code im Chat

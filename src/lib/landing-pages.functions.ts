@@ -9,9 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const cleanDomain = (s: string) => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
-// IP des Portal-Servers (mb-portal / TanStack). Muss synchron zu
-// src/routes/admin.tenants.tsx bleiben.
-const PORTAL_SERVER_IP = "190.97.167.124";
+import { portalServerIp } from "./portal-server-ip";
 
 const BrandingSchema = z.object({
   firmenname: z.string().min(1).max(120),
@@ -460,7 +458,7 @@ export const saveLandingPage = createServerFn({ method: "POST" })
           const zone = (zones ?? []).find((z: any) => portalHost === z.domain || portalHost!.endsWith("." + z.domain));
           if (!zone) {
             portalDnsStatus = "manual";
-            portalDnsMessage = `Keine CF-Zone für "${portalHost}" — bitte beim Registrar A-Record auf ${PORTAL_SERVER_IP} setzen.`;
+            portalDnsMessage = `Keine CF-Zone für "${portalHost}" — bitte beim Registrar A-Record auf ${portalServerIp()} setzen.`;
           } else {
             const acc = (zone as any).cloudflare_accounts;
             const token = acc?.api_token?.trim();
@@ -468,9 +466,9 @@ export const saveLandingPage = createServerFn({ method: "POST" })
               portalDnsStatus = "error";
               portalDnsMessage = `Cloudflare-API-Token fehlt für Account "${acc?.name ?? "unbekannt"}".`;
             } else {
-              await setCloudflareARecord(token, zone.zone_id, zone.domain, portalHost, PORTAL_SERVER_IP);
+              await setCloudflareARecord(token, zone.zone_id, zone.domain, portalHost, portalServerIp());
               portalDnsStatus = "auto";
-              portalDnsMessage = `A-Record für ${portalHost} → ${PORTAL_SERVER_IP} gesetzt.`;
+              portalDnsMessage = `A-Record für ${portalHost} → ${portalServerIp()} gesetzt.`;
             }
           }
         } catch (e: any) {

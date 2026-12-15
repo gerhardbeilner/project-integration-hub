@@ -256,6 +256,7 @@ chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/.env"
 
 # Caddyfile (tls-extra.caddy: optionale Cloudflare-Herkunftsprüfung, siehe harden-landing-server.sh)
 [ -f /etc/caddy/tls-extra.caddy ] || : > /etc/caddy/tls-extra.caddy
+mkdir -p /etc/caddy/sites-extra
 cat > /etc/caddy/Caddyfile <<EOF
 {
   email $ACME_EMAIL
@@ -263,6 +264,9 @@ cat > /etc/caddy/Caddyfile <<EOF
     ask http://127.0.0.1:3001/_internal/ask
   }
 }
+
+# Zusätzliche feste Adressen (z. B. WebID, scripts/setup-webid-on-landing.sh)
+import /etc/caddy/sites-extra/*.caddy
 
 :80 {
   header -Server

@@ -27,4 +27,10 @@ describe("Landing-Server Bootstrap", () => {
   it("liest die OS-Kennung zur Laufzeit statt sie einzubetten", () => {
     expect(script).toContain('echo "${ID:-} ${ID_LIKE:-}"');
   });
+
+  it("bindet zusätzliche feste Adressen wie WebID ein, damit sie eine Neuinstallation überstehen", () => {
+    expect(script).toContain("mkdir -p /etc/caddy/sites-extra");
+    expect(script).toContain("import /etc/caddy/sites-extra/*.caddy");
+    expect(script).not.toContain("rm -rf /etc/caddy/sites-extra");
+  });
 });
