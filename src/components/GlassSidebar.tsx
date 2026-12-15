@@ -106,7 +106,7 @@ export function GlassSidebar({
     <>
       {/* Desktop: feste Sidebar links */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 xl:w-72 p-3 xl:p-4 z-30" data-tour={tour}>
-        <div className="glass-panel rounded-2xl flex flex-col w-full overflow-hidden">
+        <div className="glass-panel portal-sidebar rounded-xl flex flex-col w-full overflow-hidden">
           <div className="flex min-w-0 items-center gap-3 px-5 h-16 shrink-0">{brand}</div>
           <NavList groups={groups} />
           {footer && <div className="p-3 shrink-0">{footer}</div>}
@@ -117,7 +117,7 @@ export function GlassSidebar({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 glass-overlay lg:hidden" />
-          <Dialog.Content aria-describedby={undefined} className="glass-panel glass-mobile-nav fixed z-50 left-3 top-3 bottom-3 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl flex flex-col overflow-hidden lg:hidden">
+          <Dialog.Content aria-describedby={undefined} className="glass-panel portal-sidebar glass-mobile-nav fixed z-50 left-3 top-3 bottom-3 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl flex flex-col overflow-hidden lg:hidden">
             <Dialog.Title className="sr-only">Portal-Menü</Dialog.Title>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 h-16 shrink-0">
               <div className="flex min-w-0 items-center gap-3">{brand}</div>

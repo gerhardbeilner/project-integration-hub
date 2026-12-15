@@ -274,7 +274,7 @@ export default function EmployeeLayout() {
     <div className="glass-shell min-h-dvh flex flex-col lg:pl-64 xl:pl-72">
       <GlassSidebar brand={brand} groups={groups} tour="sidebar" />
       <header className="portal-header sticky top-0 z-30 px-3 sm:px-6 pt-3">
-        <div className="glass-panel rounded-2xl sm:rounded-full min-h-16 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 sm:gap-3 px-2 sm:px-4">
+        <div className="glass-panel rounded-xl min-h-16 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 sm:gap-3 px-2 sm:px-4">
           <div className="flex items-center min-w-0 gap-1 sm:gap-3">
             <GlassMobileMenuButton />
             <span className="text-xs sm:text-sm font-medium truncate min-w-0">Mitarbeiter-Portal</span>

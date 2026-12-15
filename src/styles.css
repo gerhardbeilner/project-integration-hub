@@ -19,8 +19,8 @@
  */
 
 @theme inline {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-heading: "Plus Jakarta Sans", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
 
   --radius-md: calc(var(--radius) - 2px);
@@ -66,77 +66,85 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Portal-Design „Fintech Dashboard" (im Test): kompakt, dunkelblaues Menü, kräftiges Blau.
+   Die Werte der Alternative „Clean Minimal" stehen in src/lib/design-directions.ts. */
 :root {
-  --marker-green: oklch(0.68 0.17 150);
-  --marker-blue: oklch(0.62 0.18 250);
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --marker-green: oklch(0.6 0.15 155);
+  --marker-blue: oklch(0.52 0.2 258);
+  --radius: 0.375rem;
+  --background: oklch(0.965 0.008 250);
+  --foreground: oklch(0.22 0.04 262);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.22 0.04 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --popover-foreground: oklch(0.22 0.04 262);
+  --primary: oklch(0.52 0.2 258);
+  --primary-foreground: oklch(0.99 0.003 250);
+  --secondary: oklch(0.94 0.012 250);
+  --secondary-foreground: oklch(0.3 0.05 262);
+  --muted: oklch(0.95 0.01 250);
+  --muted-foreground: oklch(0.48 0.03 260);
+  --accent: oklch(0.93 0.04 255);
+  --accent-foreground: oklch(0.42 0.18 258);
+  --destructive: oklch(0.56 0.21 25);
+  --destructive-foreground: oklch(0.99 0.003 250);
+  --border: oklch(0.89 0.014 250);
+  --input: oklch(0.85 0.016 250);
+  --ring: oklch(0.52 0.2 258 / 0.5);
+  --chart-1: oklch(0.52 0.2 258);
+  --chart-2: oklch(0.6 0.15 155);
+  --chart-3: oklch(0.35 0.07 262);
+  --chart-4: oklch(0.75 0.15 80);
+  --chart-5: oklch(0.6 0.19 30);
+  --sidebar: oklch(0.24 0.055 262);
+  --sidebar-foreground: oklch(0.86 0.02 255);
+  --sidebar-primary: oklch(0.52 0.2 258);
+  --sidebar-primary-foreground: oklch(0.99 0.003 250);
+  --sidebar-accent: oklch(0.52 0.2 258);
+  --sidebar-accent-foreground: oklch(0.99 0.003 250);
+  --sidebar-border: oklch(1 0 0 / 0.1);
+  --sidebar-ring: oklch(0.7 0.15 258 / 0.6);
+  --shadow-soft: 0 1px 2px oklch(0.22 0.04 262 / 0.07);
+  --overlay: oklch(0.2 0.04 262 / 0.45);
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --marker-green: oklch(0.74 0.15 155);
+  --marker-blue: oklch(0.72 0.15 258);
+  --background: oklch(0.18 0.03 262);
+  --foreground: oklch(0.96 0.008 250);
+  --card: oklch(0.225 0.035 262);
+  --card-foreground: oklch(0.96 0.008 250);
+  --popover: oklch(0.24 0.037 262);
+  --popover-foreground: oklch(0.96 0.008 250);
+  --primary: oklch(0.6 0.19 258);
+  --primary-foreground: oklch(0.99 0.003 250);
+  --secondary: oklch(0.28 0.04 262);
+  --secondary-foreground: oklch(0.96 0.008 250);
+  --muted: oklch(0.27 0.035 262);
+  --muted-foreground: oklch(0.76 0.025 258);
+  --accent: oklch(0.31 0.07 258);
+  --accent-foreground: oklch(0.87 0.08 255);
+  --destructive: oklch(0.7 0.19 22);
+  --destructive-foreground: oklch(0.18 0.03 262);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.7 0.15 258 / 0.6);
+  --chart-1: oklch(0.7 0.15 258);
+  --chart-2: oklch(0.74 0.15 155);
+  --chart-3: oklch(0.82 0.03 255);
+  --chart-4: oklch(0.8 0.15 80);
+  --chart-5: oklch(0.7 0.19 30);
+  --sidebar: oklch(0.15 0.035 262);
+  --sidebar-foreground: oklch(0.86 0.02 255);
+  --sidebar-primary: oklch(0.6 0.19 258);
+  --sidebar-primary-foreground: oklch(0.99 0.003 250);
+  --sidebar-accent: oklch(0.6 0.19 258);
+  --sidebar-accent-foreground: oklch(0.99 0.003 250);
+  --sidebar-border: oklch(1 0 0 / 0.1);
+  --sidebar-ring: oklch(0.7 0.15 258 / 0.6);
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.35);
+  --overlay: oklch(0 0 0 / 0.55);
 }
 
 @layer base {
@@ -208,83 +216,24 @@
   width: 7px;
   height: 7px;
   border-radius: 9999px;
-  background: hsl(215 16% 55%);
+  background: var(--muted-foreground);
   animation: lv-typing 1.4s ease-in-out infinite;
 }
 
-/* ───────── Glas-Theme (Admin + Mitarbeiter-Portal) ─────────
-   Gilt global, sobald eine .glass-shell im DOM ist – so übernehmen
-   auch Dialoge/Popover (Portals) die Glas-Tokens.
-   Hell = milchiges, helles Glas; Dunkel = warmes, dunkles Glas.
-   Der Hintergrund ist ein reiner Farbverlauf (kein Foto). */
+/* ───────── Portal-Rahmen (Admin + Mitarbeiter-Portal) ─────────
+   Die .glass-*-Klassen heißen aus historischen Gründen so; inzwischen sind es ruhige, deckende Flächen mit feiner Linie.
+   Farben kommen ausschließlich aus den Tokens in :root / .dark. */
 :root:has(.glass-shell) {
-  --glass-surface: oklch(1 0 0 / 0.55);
-  --glass-surface-strong: oklch(0.99 0.004 260 / 0.88);
-  --glass-edge: oklch(1 0 0 / 0.7);
-  --glass-highlight: oklch(1 0 0 / 0.6);
-  --glass-shadow: 0 20px 50px -24px oklch(0.4 0.05 265 / 0.28);
-  --glass-overlay: oklch(0.3 0.03 265 / 0.35);
-  --background: transparent;
-  --foreground: oklch(0.27 0.03 265);
-  --card: var(--glass-surface);
-  --card-foreground: oklch(0.27 0.03 265);
-  --popover: var(--glass-surface-strong);
-  --popover-foreground: oklch(0.27 0.03 265);
-  --primary: oklch(0.45 0.09 265);
-  --primary-foreground: oklch(0.98 0.005 260);
-  --secondary: oklch(1 0 0 / 0.5);
-  --secondary-foreground: oklch(0.32 0.03 265);
-  --muted: oklch(1 0 0 / 0.4);
-  --muted-foreground: oklch(0.45 0.03 265 / 0.85);
-  --accent: oklch(1 0 0 / 0.65);
-  --accent-foreground: oklch(0.27 0.03 265);
-  --border: oklch(1 0 0 / 0.55);
-  --input: oklch(0.4 0.03 265 / 0.25);
-  --ring: oklch(0.5 0.08 265 / 0.5);
+  --glass-surface: var(--card);
+  --glass-surface-strong: var(--popover);
+  --glass-edge: var(--border);
+  --glass-shadow: var(--shadow-soft);
+  --glass-overlay: var(--overlay);
+  background: var(--background);
+  padding-bottom: env(safe-area-inset-bottom);
   color-scheme: light;
 }
-:root:has(.glass-shell) body {
-  background:
-    radial-gradient(60rem 40rem at 15% 0%, oklch(0.95 0.03 250 / 0.9), transparent 60%),
-    radial-gradient(50rem 36rem at 90% 20%, oklch(0.96 0.02 80 / 0.8), transparent 55%),
-    radial-gradient(70rem 50rem at 50% 100%, oklch(0.93 0.025 220 / 0.9), transparent 60%),
-    linear-gradient(160deg, oklch(0.96 0.012 250), oklch(0.93 0.015 265) 50%, oklch(0.95 0.012 90));
-  background-attachment: fixed;
-}
-
-:root.dark:has(.glass-shell) {
-  --glass-surface: oklch(0.32 0.02 60 / 0.42);
-  --glass-surface-strong: oklch(0.26 0.02 60 / 0.86);
-  --glass-edge: oklch(1 0 0 / 0.18);
-  --glass-highlight: oklch(1 0 0 / 0.08);
-  --glass-shadow: 0 20px 50px -20px oklch(0.1 0.02 60 / 0.55);
-  --glass-overlay: oklch(0.1 0.02 60 / 0.5);
-  --background: transparent;
-  --foreground: oklch(0.98 0.005 80);
-  --card: var(--glass-surface);
-  --card-foreground: oklch(0.98 0.005 80);
-  --popover: var(--glass-surface-strong);
-  --popover-foreground: oklch(0.98 0.005 80);
-  --primary: oklch(0.98 0.005 80);
-  --primary-foreground: oklch(0.22 0.02 60);
-  --secondary: oklch(1 0 0 / 0.12);
-  --secondary-foreground: oklch(0.98 0.005 80);
-  --muted: oklch(1 0 0 / 0.09);
-  --muted-foreground: oklch(0.88 0.01 80 / 0.75);
-  --accent: oklch(1 0 0 / 0.14);
-  --accent-foreground: oklch(0.98 0.005 80);
-  --border: var(--glass-edge);
-  --input: oklch(1 0 0 / 0.2);
-  --ring: oklch(1 0 0 / 0.5);
-  color-scheme: dark;
-}
-:root.dark:has(.glass-shell) body {
-  background:
-    radial-gradient(60rem 40rem at 20% 0%, oklch(0.35 0.04 70 / 0.6), transparent 60%),
-    radial-gradient(55rem 40rem at 85% 30%, oklch(0.3 0.03 250 / 0.5), transparent 55%),
-    linear-gradient(160deg, oklch(0.24 0.02 60), oklch(0.2 0.02 265) 60%, oklch(0.23 0.02 80));
-  background-attachment: fixed;
-}
+:root.dark:has(.glass-shell) { color-scheme: dark; }
 
 .glass-shell { position: relative; isolation: isolate; color: var(--foreground); }
 
@@ -309,10 +258,8 @@
 }
 
 .glass-panel,
-.glass-shell :where(.bg-card),
-:root:has(.glass-shell) :where([role="dialog"], [data-radix-popper-content-wrapper] > *) {
-  backdrop-filter: blur(22px) saturate(140%);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+.glass-shell :where(.bg-card) {
+  box-shadow: var(--glass-shadow);
 }
 .glass-panel {
   background: var(--glass-surface);
@@ -324,14 +271,14 @@
 .glass-nav-link {
   display: flex; align-items: center; gap: 0.75rem;
   min-height: 2.75rem; min-width: 0;
-  border-radius: 0.75rem; padding: 0.5rem 0.75rem;
+  border-radius: var(--radius); padding: 0.5rem 0.75rem;
   font-size: 0.875rem; color: var(--muted-foreground);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.glass-nav-link:hover { background: var(--accent); color: var(--foreground); }
+.glass-nav-link:hover { background: color-mix(in oklab, var(--sidebar-foreground) 12%, transparent); color: var(--foreground); }
 .glass-nav-link-active,
 .glass-nav-link-active:hover {
-  background: var(--primary); color: var(--primary-foreground); font-weight: 600;
+  background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); font-weight: 600;
 }
 .glass-nav-badge {
   margin-left: auto; font-size: 10px; line-height: 1;
@@ -340,7 +287,18 @@
   border: 1px solid var(--border);
 }
 
-/* Dialogs/menus in the glass portal need an opaque surface; --background is transparent there. */
-:root:has(.glass-shell) { --glass-dialog: oklch(0.99 0.004 260 / 0.97); }
-:root.dark:has(.glass-shell) { --glass-dialog: oklch(0.24 0.02 60 / 0.97); }
-:root:has(.glass-shell) [role="dialog"], :root:has(.glass-shell) [role="alertdialog"] { background-color: var(--glass-dialog); }
+/* Menüfläche: eigene Farbwelt (--sidebar-*), damit alles darin lesbar bleibt. */
+.portal-sidebar {
+  --foreground: var(--sidebar-foreground);
+  --muted-foreground: color-mix(in oklab, var(--sidebar-foreground) 68%, transparent);
+  --border: var(--sidebar-border);
+  --input: var(--sidebar-border);
+  --secondary: color-mix(in oklab, var(--sidebar-foreground) 12%, transparent);
+  --secondary-foreground: var(--sidebar-foreground);
+  --accent: color-mix(in oklab, var(--sidebar-foreground) 12%, transparent);
+  --accent-foreground: var(--sidebar-foreground);
+  --ring: var(--sidebar-ring);
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  border-color: var(--sidebar-border);
+}

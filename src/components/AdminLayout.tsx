@@ -107,7 +107,7 @@ export default function AdminLayout() {
         )}
       />
       <header className="portal-header sticky top-0 z-30 px-3 sm:px-6 pt-3">
-        <div className="glass-panel rounded-2xl sm:rounded-full min-h-16 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:flex items-center gap-1 sm:gap-3 px-2 sm:px-4">
+        <div className="glass-panel rounded-xl min-h-16 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:flex items-center gap-1 sm:gap-3 px-2 sm:px-4">
           <GlassMobileMenuButton />
           <span className="hidden sm:inline text-sm font-medium truncate">Willkommen, Admin</span>
           <Button
