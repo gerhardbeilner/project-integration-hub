@@ -1,4 +1,4 @@
-# Neue, leere Instanz — 4 Server (portalfuermitarbeiter.com)
+# Neue, leere Instanz — 4 Server (portalmitarbeiter.com)
 
 ```text
 Frontend 190.97.165.55        Backend 190.97.165.82          Landing 190.97.165.80
@@ -15,7 +15,7 @@ Die bisherige Instanz wird nicht berührt.
 
 ## Vorbereitung
 
-1. DNS-Einträge (A-Record) bei `portalfuermitarbeiter.com`:
+1. DNS-Einträge (A-Record) bei `portalmitarbeiter.com`:
 
    | Name | Ziel | Wofür |
    | --- | --- | --- |
@@ -38,8 +38,8 @@ Die bisherige Instanz wird nicht berührt.
 ssh root@190.97.165.82
 cd /opt/apps/portal
 ROLE=backend \
-PORTAL_DOMAIN=portalfuermitarbeiter.com \
-API_DOMAIN=api.portalfuermitarbeiter.com \
+PORTAL_DOMAIN=portalmitarbeiter.com \
+API_DOMAIN=api.portalmitarbeiter.com \
 ADMIN_EMAIL=ihre@mail.de \
 FRONTEND_IP=190.97.165.55 \
 bash scripts/setup-all-in-one.sh
@@ -47,7 +47,7 @@ bash scripts/setup-all-in-one.sh
 
 Erzeugt neue Schlüssel (`/opt/supabase/.instance-secrets` → sofort in den
 Passwortmanager), spielt nur das leere Datenbank-Gerüst ein, richtet HTTPS für
-`api.portalfuermitarbeiter.com` ein und sperrt die Datenbank- und Gateway-Ports
+`api.portalmitarbeiter.com` ein und sperrt die Datenbank- und Gateway-Ports
 von außen (Dienst `portal-port-guard`). Am Ende liegt `/root/frontend.env` bereit:
 nur Adresse und Schlüssel, die das Portal braucht.
 
@@ -58,19 +58,19 @@ ssh root@190.97.165.55
 scp root@190.97.165.82:/root/frontend.env /root/frontend.env
 cd /opt/apps/portal
 ROLE=frontend \
-PORTAL_DOMAIN=portalfuermitarbeiter.com \
-API_DOMAIN=api.portalfuermitarbeiter.com \
+PORTAL_DOMAIN=portalmitarbeiter.com \
+API_DOMAIN=api.portalmitarbeiter.com \
 ADMIN_EMAIL=ihre@mail.de \
 bash scripts/setup-all-in-one.sh
 rm /root/frontend.env
 ```
 
-Baut und startet das Portal, HTTPS für `portalfuermitarbeiter.com` und `www`,
+Baut und startet das Portal, HTTPS für `portalmitarbeiter.com` und `www`,
 und richtet die Zeitpläne ein (Lead-Versand, Erinnerungen, SMS-Abruf alle 30 s).
 
 ### Erster Admin
 
-1. `https://portalfuermitarbeiter.com` öffnen und registrieren.
+1. `https://portalmitarbeiter.com` öffnen und registrieren.
 2. Auf dem **Backend**: `bash /opt/apps/portal/scripts/make-admin.sh ihre@mail.de`
 3. Im Portal unter Einstellungen den OpenAI-Schlüssel (Reiter „KI“) und den Mail-Versand eintragen.
 
@@ -89,9 +89,9 @@ Den ANON_KEY aus `/opt/supabase/.instance-secrets` des Backends verwenden.
 ```bash
 ssh root@190.97.165.80
 cd /opt/apps/portal
-API_DOMAIN=api.portalfuermitarbeiter.com \
+API_DOMAIN=api.portalmitarbeiter.com \
 SUPABASE_PUBLISHABLE_KEY='<ANON_KEY>' \
-WEBID_DOMAINS=webid.portalfuermitarbeiter.com \
+WEBID_DOMAINS=webid.portalmitarbeiter.com \
 bash scripts/setup-webid-on-landing.sh
 ```
 
@@ -123,7 +123,7 @@ Server Zugang zum Backup-Server.
 - Backup-Server: `bash scripts/backup-orchestrator.sh` (Test-Sicherung), dann
   `bash scripts/backup-status.sh` und `bash scripts/backup-verify.sh`.
 - Test-Wiederherstellung nach `docs/DISASTER-RECOVERY.md` mit `scripts/restore.sh`.
-- Browser: Portal öffnet sich, Admin-Login klappt, `https://webid.portalfuermitarbeiter.com/_health` zeigt „ok“.
+- Browser: Portal öffnet sich, Admin-Login klappt, `https://webid.portalmitarbeiter.com/_health` zeigt „ok“.
 - Von außen gesperrt (muss scheitern): `nc -zv 190.97.165.82 5432` und `nc -zv 190.97.165.82 8000`.
 
 ## Alles auf einem Server
