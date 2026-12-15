@@ -77,3 +77,4 @@ use the editor.
 - Tenant WhatsApp support uses an explicit public projection, with global support as fallback only when no company support exists. Why: no private tenant fields leak and disabled company support stays disabled.
 - The legacy WebID apex redirects before domain lookup or proxying, via webid-sim-server/redirect.ts. Why: the old main domain must not host an identification form.
 - Supabase migration history from the imported repo lives in supabase/legacy-migrations as reference only; the self-hosted DB changes only via supabase/manual-migrations. Why: supabase/migrations is platform-managed in Lovable.
+- V2 rules for AI replies, mass reminders and the landing application contract live in src/lib/AGENTS.md. Why: root budget.

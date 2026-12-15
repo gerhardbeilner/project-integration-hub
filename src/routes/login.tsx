@@ -14,6 +14,7 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+import { readDirectLoginToken } from "@/lib/landing-application";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,6 +62,24 @@ function LoginPage() {
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search).get("email");
     if (qs) setEmail(qs.trim().toLowerCase());
+  }, []);
+
+  // Direkt-Login nach der Bewerbung: Einmal-Code aus dem URL-Fragment einlösen und sofort entfernen.
+  useEffect(() => {
+    const token = readDirectLoginToken(window.location.hash);
+    if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setLoading(true);
+    supabase.auth.verifyOtp({ token_hash: token, type: "magiclink" }).then(({ data, error }) => {
+      setLoading(false);
+      if (error || !data.session) {
+        setAuthError("Der Direkt-Link ist nicht mehr gültig. Bitte melde dich mit E-Mail und Passwort aus unserer Nachricht an.");
+        return;
+      }
+      navigate("/dashboard");
+    });
+    // Nur einmal beim Öffnen der Seite.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 

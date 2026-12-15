@@ -4,19 +4,12 @@
 
 import { callGateway } from "./interview-engine.server";
 import { buildInterviewFactsBlock, buildTeamNotesBlock } from "./interview-facts";
+import { buildStyleRules, findBannedPhrases, removeBannedSentences } from "./reply-context";
+
+/** Antwortentwürfe laufen immer über das Spitzenmodell (mit automatischem Rückfall). */
+const top = (messages: Array<{ role: string; content: string }>) => callGateway(messages, { quality: "top" });
 
 export type RefineMode = "shorter" | "longer" | "formal" | "casual" | "followup";
-
-const CLICHE_BLOCKLIST = [
-  "Gerne helfe ich Ihnen weiter",
-  "Ich hoffe, diese Nachricht erreicht Sie wohlbehalten",
-  "Ich hoffe, es geht Ihnen gut",
-  "Vielen Dank für Ihre Geduld",
-  "Zögern Sie nicht, sich zu melden",
-  "Sollten Sie weitere Fragen haben, stehe ich Ihnen jederzeit gerne zur Verfügung",
-  "Abschließend möchte ich betonen",
-  "Es freut mich sehr zu hören",
-];
 
 const REFINE_INSTRUCTIONS: Record<RefineMode, string> = {
   shorter: "Kürze den Entwurf deutlich auf das Wesentliche, ohne offene Fragen auszulassen.",
@@ -32,10 +25,13 @@ export interface ReplyEngineInput {
   companyName?: string;
   anrede: "Sie" | "Du";
   styleBlock: string;
+  /** Stand der Person im Bewerbungsweg (buildStatusBlock) – Pflicht vor jeder Generierung. */
   personContext: string;
   memorySummary: string;
   faqBlock: string;
   correctionBlock: string;
+  /** Feste Anweisungen des Teams aus Admin → KI-Einstellungen. */
+  teamNotes?: string | null;
   history: Array<{ role: "user" | "assistant"; text: string; ts?: string }>;
   instruction?: string;
   snippetBody?: string;
@@ -45,7 +41,7 @@ export interface ReplyEngineInput {
 
 export async function generateHumanReply(input: ReplyEngineInput): Promise<string> {
   const factsBlock = buildInterviewFactsBlock();
-  const teamNotes = buildTeamNotesBlock(null);
+  const teamNotes = buildTeamNotesBlock(input.teamNotes ?? null);
   const historyText = input.history
     .slice(-60)
     .map((m) => `${m.role === "user" ? "KONTAKT" : "WIR"}${m.ts ? ` (${m.ts.slice(0, 16).replace("T", " ")})` : ""}: ${m.text}`)
@@ -84,11 +80,9 @@ Dein Text wird direkt von ${input.recruiterName} gesendet — er muss 100 % mens
 
 ${input.styleBlock}
 
-VERBOTENE KI-FLOSKELN (niemals verwenden, auch nicht abgewandelt):
-${CLICHE_BLOCKLIST.map((c) => `- „${c}“`).join("\n")}
+${buildStyleRules(input.anrede, input.channel)}
 
 REGELN:
-- Anrede: ${input.anrede} (aus dem Verlauf übernehmen).
 - Beantworte JEDE offene Frage aus dem Verlauf konkret.
 - Erfinde NIEMALS Daten, Uhrzeiten, Gehälter oder Zusagen. Wenn etwas fehlt, setze genau eine kurze Markierung in eckigen Klammern wie [Datum eintragen] oder [Uhrzeit eintragen].
 - Keine übertriebenen Aufzählungen, keine Markdown-Sternchen (**), keine Emojis im Postfach.
@@ -96,15 +90,15 @@ REGELN:
 - Erwähne NIEMALS KI, Assistent, Bot, Automatisierung, IP-Adressen oder interne Technik.
 - Antworte NUR mit dem fertigen Nachrichtentext.
 
-${input.personContext ? `PERSON & STATUS:\n${input.personContext}\n` : ""}
+${input.personContext ? `STAND DER PERSON (aktuell aus dem Portal, verbindlich):\n${input.personContext}\n` : ""}
 ${input.memorySummary ? `WAS WIR BEREITS WISSEN (kanalübergreifende Erinnerung):\n${input.memorySummary}\n` : ""}
 ${analysis ? `ANALYSE DER OFFENEN PUNKTE:\n${analysis}\n` : ""}
-${input.faqBlock ? `WISSENSBASIS:\n${input.faqBlock}\n` : ""}
+${input.faqBlock ? `FIRMEN-WISSEN (FAQ der Firma – Antworten daraus übernehmen, nichts dazuerfinden):\n${input.faqBlock}\n` : ""}
 ${input.correctionBlock ? `FRÜHERE KORREKTUREN (daraus lernen):\n${input.correctionBlock}\n` : ""}
 ${teamNotes}
 ${factsBlock}`;
 
-  const draft = await callGateway([
+  const draft = await top([
     { role: "system", content: draftSystem },
     {
       role: "user",
@@ -114,27 +108,48 @@ ${factsBlock}`;
 
   // Schritt 3: Selbstprüfung (nur wenn Entwurf vorhanden)
   if (!draft.trim()) return "";
+  let result = draft.trim();
   try {
-    const checked = await callGateway([
+    const checked = await top([
       {
         role: "system",
-        content: `Du bist ein strenger Lektor für seriöse deutsche Geschäftskommunikation.
-Prüfe den folgenden Entwurf gegen die Analyse:
+        content: `Du bist ein strenger Lektor für direkte, menschliche deutsche Geschäftskommunikation.
+Prüfe den folgenden Entwurf gegen Analyse und Stand der Person:
 1. Wurde jede offene Frage beantwortet?
-2. Stimmen Namen, Daten und Anrede (${input.anrede})?
-3. Klingt irgendein Satz nach KI-Floskel, steif oder übertrieben?
-4. Wurden keine Fakten erfunden?
+2. Passt die Antwort zum Stand der Person (kein Schritt genannt, der schon erledigt ist; der fehlende Schritt ist konkret benannt)?
+3. Stimmen Namen, Daten und Anrede (durchgehend ${input.anrede})?
+4. Beginnt der Text direkt mit der Antwort, ohne Einleitungs- oder Dankesfloskel?
+5. Wurden keine Fakten erfunden?
 Wenn der Entwurf schon sehr gut ist, gib ihn unverändert zurück. Sonst gib direkt die verbesserte Fassung zurück — NUR den Nachrichtentext, ohne Kommentar.`,
       },
       {
         role: "user",
-        content: `ANALYSE:\n${analysis}\n\nENTWURF:\n${draft.trim()}`,
+        content: `ANALYSE:\n${analysis}\n\nSTAND DER PERSON:\n${input.personContext || "(unbekannt)"}\n\nENTWURF:\n${result}`,
       },
     ]);
-    return checked.trim() || draft.trim();
+    result = checked.trim() || result;
   } catch {
-    return draft.trim();
+    // Entwurf bleibt wie er ist.
   }
+
+  // Schritt 4: Harte Floskel-Prüfung – erst gezielt umschreiben lassen, dann notfalls streichen.
+  const banned = findBannedPhrases(result);
+  if (banned.length) {
+    try {
+      const rewritten = await top([
+        {
+          role: "system",
+          content: `Schreibe die Nachricht um, ohne Inhalt zu ändern. Diese Floskeln sind verboten und müssen ersatzlos raus: ${banned.map((b) => `„${b}“`).join(", ")}. Beginne direkt mit der Sache. Anrede bleibt ${input.anrede}. Antworte NUR mit dem Nachrichtentext.`,
+        },
+        { role: "user", content: result },
+      ]);
+      if (rewritten.trim()) result = rewritten.trim();
+    } catch {
+      // Die Streichung unten greift trotzdem.
+    }
+    result = removeBannedSentences(result);
+  }
+  return result;
 }
 
 /** Aktualisiert die kurze kanalübergreifende Erinnerung („Was wir wissen“) für eine Person. */

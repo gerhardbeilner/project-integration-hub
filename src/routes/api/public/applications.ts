@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { normalizeApplicationPayload, publicPortalAccess } from "@/lib/landing-application";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -78,10 +79,16 @@ export const Route = createFileRoute("/api/public/applications")({
 
         let payload: unknown;
         try {
-          payload = await request.json();
+          // Externe Landing Pages senden vier Felder: tenant_id, name, email, phone.
+          payload = normalizeApplicationPayload(await request.json());
         } catch {
           console.warn("[applications] invalid_json", { requestId, origin, referer });
           return json({ error: "Invalid JSON" }, 400);
+        }
+        // Honeypot: echte Besucher sehen das Feld "website" nicht. Bots bekommen ein stilles OK, es wird nichts angelegt.
+        if (payload && typeof payload === "object" && String((payload as Record<string, unknown>)["website"] ?? "").trim()) {
+          console.warn("[applications] honeypot_hit", { requestId, origin });
+          return json({ success: true, portal_access: null });
         }
         const parsed = Schema.safeParse(payload);
         if (!parsed.success) {
@@ -104,6 +111,14 @@ export const Route = createFileRoute("/api/public/applications")({
         // Tenant-Fallback: Wenn kein tenant_id mitgeschickt wurde, versuche
         // ihn über Origin/Referer-Header zu ermitteln (Landingpage-Domain).
         let resolvedTenantId: string | null = d.tenant_id ?? null;
+        if (resolvedTenantId) {
+          // Eine frei erfundene oder archivierte Firma darf keine Bewerbung und kein Konto erzeugen.
+          const { data: tRow } = await supabaseAdmin.from("tenants").select("*").eq("id", resolvedTenantId).maybeSingle();
+          if (!tRow || (tRow as any).archived_at) {
+            console.warn("[applications] tenant_unknown", { requestId, tenant_id: resolvedTenantId, origin });
+            return json({ error: "tenant_unknown", message: "Diese Firma ist nicht bekannt." }, 400);
+          }
+        }
         if (!resolvedTenantId) {
           const originHeader = request.headers.get("origin") || request.headers.get("referer") || "";
           try {
@@ -768,6 +783,15 @@ export const Route = createFileRoute("/api/public/applications")({
           } catch (e) { console.warn("[applications] portal_account_failed", e); }
         }
 
+        // Direkt-Login für die Weiterleitung von der Landing Page: Einmal-Code, nie das Passwort.
+        let directLoginToken: string | null = null;
+        if (portal_access) {
+          try {
+            const { data: link } = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email: portal_access.email });
+            directLoginToken = (link as any)?.properties?.hashed_token ?? null;
+          } catch (e) { console.warn("[applications] direct_login_token_failed", e); }
+        }
+
         // Eingangsbestätigung an Bewerber – für ALLE Flows (inkl. Fast-Track).
         // Nur beim ersten Einreichen (wasNewlyCreated). Termin-Link
         // (Calendly/eigenes System/Broker) wird als Button eingebettet.
@@ -913,7 +937,7 @@ export const Route = createFileRoute("/api/public/applications")({
           has_broker: !!broker_block,
           email_status,
         });
-        return json({ success: true, flow_type: d.flow_type ?? "classic", redirect_url, broker: broker_block, email_status, booking_error, portal_access, quiz_url });
+        return json({ success: true, flow_type: d.flow_type ?? "classic", redirect_url, broker: broker_block, email_status, booking_error, portal_access: publicPortalAccess(portal_access, directLoginToken), quiz_url });
 
 
       },

@@ -13,4 +13,10 @@
 - [x] WhatsApp-Verwaltung und WebID-Weiterleitung vorbereiten
 - [x] Tests, Zugriffsschutz in Vorschau und Deploy-Anleitung
 - [ ] Echte Admin-Sicht, Mail-/SMS-Zustellung und öffentliche WebID-Weiterleitung (wartet auf Server-Deploy und Abnahme laut docs/PORTAL-UMBAU-DEPLOY.md)
-- [ ] KI-Agent, Massen-Reminder, individuelle Firmen-Websites (gesonderte spätere Abstimmung)
+- [ ] Individuelle Firmen-Websites (gesonderte spätere Abstimmung)
+
+## V2
+- [x] KI-Antworten: Spitzenmodell, Stand der Person, Firmen-FAQ, Floskel-Verbot
+- [x] Reminder-Zentrale auf /admin/bewerbungen (vier Filter, Platzhalter, Vorab-Zahlen, Versand in Paketen)
+- [x] Landing-Schnittstelle: vier Felder, Direkt-Login, docs/CLAUDE-LANDING-INTEGRATION.md
+- [ ] V2 auf eigenem Server abnehmen: echte KI-Antwort, Reminder-Versand (Resend/Twilio) und Direkt-Login nach Bewerbung (wartet auf Deploy und hinterlegte Schlüssel)

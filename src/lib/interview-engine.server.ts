@@ -105,7 +105,24 @@ export type InterviewContext = {
   brandingFirstName: string;
 };
 
-type AiProvider = { apiKey: string; model: string; url: string; provider: string };
+export type AiProvider = { apiKey: string; model: string; url: string; provider: string };
+
+/** Spitzenmodell für Antwortentwürfe in Chat und Postfach; per AI_REPLY_MODEL überschreibbar. */
+export const TOP_REPLY_MODEL = "gpt-5.1";
+
+/**
+ * Qualität "top": vor den OpenAI-Zugang wird derselbe Zugang mit dem Spitzenmodell gesetzt.
+ * Kennt der Schlüssel das Modell nicht, greift automatisch die bisherige Reihenfolge.
+ */
+export function withTopReplyModel(providers: AiProvider[], topModel: string): AiProvider[] {
+  const model = topModel.trim();
+  const out: AiProvider[] = [];
+  for (const p of providers) {
+    if (p.provider === "openai" && model && p.model !== model) out.push({ ...p, model });
+    out.push(p);
+  }
+  return out;
+}
 
 /**
  * Liest ALLE eingerichteten KI-Anbieter. Reihenfolge = Fallback-Reihenfolge:
@@ -222,9 +239,12 @@ async function callOneProvider(
  */
 export async function callGateway(
   messages: Array<{ role: string; content: string }>,
-  opts?: { jsonMode?: boolean },
+  opts?: { jsonMode?: boolean; quality?: "top" },
 ): Promise<string> {
-  const providers = await loadAiProviders();
+  const configured = await loadAiProviders();
+  const providers = opts?.quality === "top"
+    ? withTopReplyModel(configured, (process.env["AI_REPLY_MODEL"] ?? "").trim() || TOP_REPLY_MODEL)
+    : configured;
   let lastErr: unknown;
   for (const p of providers) {
     try {

@@ -5,6 +5,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeMailAddress } from "@/lib/lead-mailing";
+import { anredeFromHistory, resolveAnrede } from "@/lib/reply-context";
+
+/** Vorschläge enthalten den Stand fremder Personen – nur für Administratoren. */
+async function assertAdmin(supabase: any, userId: string) {
+  const { data: ok } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!ok) throw new Error("Nur für Administratoren.");
+}
 
 const refineSchema = z.enum(["shorter", "longer", "formal", "casual", "followup"]).optional();
 
@@ -22,6 +29,7 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
   }).parse(data))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;
+    await assertAdmin(db, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const adminDb = supabaseAdmin as any;
     const { generateHumanReply } = await import("./ai-reply-engine.server");
@@ -69,68 +77,13 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
         ts: r.created_at,
       }));
 
-    // Konkreter Kontext des Mitarbeiters + E-Mail-Verknüpfung + Erinnerung.
-    const contextLines: string[] = [];
-    let peerEmail = "";
-    let companyName = "";
-    try {
-      const { data: prof } = await adminDb
-        .from("profiles")
-        .select("full_name, email, onboarding_status, status, contract_signed_at, employment_type, employment_start_date, tenant_id")
-        .eq("user_id", data.userId)
-        .maybeSingle();
-      if (prof) {
-        peerEmail = String(prof.email ?? "");
-        contextLines.push(`Name: ${prof.full_name ?? "unbekannt"}`);
-        contextLines.push(`Onboarding: ${prof.onboarding_status ?? "offen"} · Status: ${prof.status ?? "offen"}`);
-        contextLines.push(`Vertrag unterschrieben: ${prof.contract_signed_at ? "ja" : "nein"}`);
-        if (prof.employment_type) contextLines.push(`Modell: ${prof.employment_type}`);
-        if (prof.employment_start_date) contextLines.push(`Startdatum: ${prof.employment_start_date}`);
-        if (prof.tenant_id) {
-          const { data: t } = await adminDb.from("tenants").select("name").eq("id", prof.tenant_id).maybeSingle();
-          if (t?.name) { companyName = t.name; contextLines.push(`Firma: ${t.name}`); }
-        }
-      }
-
-      const { data: assignments } = await db
-        .from("task_assignments")
-        .select("status, created_at, release_at, task_templates(title)")
-        .eq("user_id", data.userId)
-        .order("created_at", { ascending: false })
-        .limit(5);
-      for (const a of (assignments ?? []) as any[]) {
-        const title = a?.task_templates?.title ?? "Auftrag";
-        contextLines.push(`Auftrag "${title}": Status ${a.status}${a.release_at ? `, freigeschaltet ab ${a.release_at}` : ""}`);
-      }
-
-      const { data: booking } = await db
-        .from("bookings")
-        .select("booking_date, booking_time, status")
-        .eq("user_id", data.userId)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      const b = ((booking ?? []) as any[])[0];
-      if (b) contextLines.push(`Nächster Termin: ${b.booking_date ?? "?"} ${b.booking_time ?? ""} (${b.status})`);
-    } catch (e) {
-      console.warn("[AI Suggestion] Kontext unvollständig", e);
-    }
-
-    // Gepflegte Wissensbasis (FAQ) – nur aktive Einträge.
-    let faqBlock = "";
-    try {
-      const { data: faq } = await db
-        .from("chat_faq")
-        .select("question, answer")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true })
-        .limit(15);
-      faqBlock = ((faq ?? []) as any[])
-        .map((f) => `F: ${String(f.question).slice(0, 200)}\nA: ${String(f.answer).slice(0, 500)}`)
-        .join("\n---\n");
-
-    } catch {
-      faqBlock = "";
-    }
+    // Stand der Person im Bewerbungsweg + Firmen-Wissen – frisch vor jeder Generierung.
+    const { loadReplyContext } = await import("./reply-context.server");
+    const ctx = await loadReplyContext(adminDb, { userId: data.userId });
+    const peerEmail = ctx.email;
+    const companyName = ctx.companyName;
+    const faqBlock = ctx.faqBlock;
+    const anrede = resolveAnrede(ctx.tenantStyle, samples.length ? style.anrede : null);
 
     // Frühere Korrekturen als Lernbeispiele.
     const { data: corrections } = await db
@@ -147,16 +100,17 @@ export const getAiSuggestion = createServerFn({ method: "POST" })
     const memoryKey = peerEmail ? normalizeMailAddress(peerEmail) : `user:${data.userId}`;
     const { data: memRow } = await adminDb.from("contact_memories").select("summary").eq("peer_key", memoryKey).maybeSingle();
 
-    const styleBlock = `ERKANNTER SCHREIBSTIL:\n- Anrede: ${style.anrede}\n- Typische Länge: ~${style.avgLength} Zeichen (${style.sentenceStyle})\n- Begrüßung: ${style.greeting}\n- Grußformel: ${style.closing}\nSTILBEISPIELE:\n${style.examples.map((e) => `- ${e}`).join("\n") || "- (noch keine)"}`;
+    const styleBlock = `ERKANNTER SCHREIBSTIL:\n- Typische Länge: ~${style.avgLength} Zeichen (${style.sentenceStyle})\n- Begrüßung: ${style.greeting}\n- Grußformel: ${style.closing}\nSTILBEISPIELE:\n${style.examples.map((e) => `- ${e}`).join("\n") || "- (noch keine)"}`;
 
     try {
       const suggestion = await generateHumanReply({
         channel: "chat",
         recruiterName,
         companyName,
-        anrede: style.anrede === "Sie" ? "Sie" : "Du",
+        anrede,
         styleBlock,
-        personContext: contextLines.join("\n"),
+        personContext: ctx.statusBlock,
+        teamNotes: ctx.teamNotes,
         memorySummary: String(memRow?.summary ?? ""),
         faqBlock,
         correctionBlock,
@@ -187,15 +141,15 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
     refine: refineSchema,
   }).parse(data))
   .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const adminDb = supabaseAdmin as any;
     const { generateHumanReply } = await import("./ai-reply-engine.server");
     const peer = normalizeMailAddress(data.peer);
 
-    const [{ data: mailRows }, { data: memRow }, { data: faqRows }, { data: corrRows }] = await Promise.all([
+    const [{ data: mailRows }, { data: memRow }, { data: corrRows }] = await Promise.all([
       adminDb.from("lead_messages").select("direction, subject, body_text, created_at").ilike("peer_email", peer).order("created_at", { ascending: false }).limit(40),
       adminDb.from("contact_memories").select("summary").eq("peer_key", peer).maybeSingle(),
-      adminDb.from("chat_faq").select("question, answer").order("created_at", { ascending: false }).limit(15),
       adminDb.from("ai_style_corrections").select("suggestion, final_text").eq("author_id", context.userId).order("created_at", { ascending: false }).limit(5),
     ]);
 
@@ -205,26 +159,14 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
       ts: m.created_at,
     }));
 
-    const contextLines: string[] = [`E-Mail: ${peer}`];
-    let companyName = "";
-    if (data.tenantId) {
-      const { data: t } = await adminDb.from("tenants").select("name").eq("id", data.tenantId).maybeSingle();
-      if (t?.name) { companyName = t.name; contextLines.push(`Firma: ${t.name}`); }
-    }
-    if (data.applicationId) {
-      const { data: app } = await adminDb.from("applications").select("first_name, last_name, status, employment_type").eq("id", data.applicationId).maybeSingle();
-      if (app) contextLines.push(`Bewerbung: ${app.first_name ?? ""} ${app.last_name ?? ""} · Status: ${app.status ?? ""} · Modell: ${app.employment_type ?? ""}`);
-    }
-    if (data.profileId) {
-      const { data: prof } = await adminDb.from("profiles").select("full_name, onboarding_status, status, contract_signed_at").eq("id", data.profileId).maybeSingle();
-      if (prof) contextLines.push(`Mitarbeiter: ${prof.full_name ?? ""} · Onboarding: ${prof.onboarding_status ?? ""} · Vertrag: ${prof.contract_signed_at ? "unterschrieben" : "offen"}`);
-    }
-
-    const joinedHistory = history.map((h) => h.text).join(" ");
-    const usesDu = /\b(du|dich|dir|dein|deine)\b/i.test(joinedHistory) && !/\b(Sie|Ihnen|Ihr|Ihre)\b/.test(joinedHistory);
-    const anrede: "Sie" | "Du" = usesDu ? "Du" : "Sie";
-
-    const faqBlock = ((faqRows ?? []) as any[]).map((f) => `F: ${String(f.question).slice(0, 200)}\nA: ${String(f.answer).slice(0, 500)}`).join("\n\n");
+    // Stand der Person im Bewerbungsweg + Firmen-Wissen – frisch vor jeder Generierung.
+    const { loadReplyContext } = await import("./reply-context.server");
+    const ctx = await loadReplyContext(adminDb, {
+      email: peer, tenantId: data.tenantId ?? null, applicationId: data.applicationId ?? null, profileId: data.profileId ?? null,
+    });
+    const companyName = ctx.companyName;
+    const anrede = resolveAnrede(ctx.tenantStyle, anredeFromHistory(history.map((h) => h.text).join(" ")));
+    const faqBlock = ctx.faqBlock;
     const correctionBlock = ((corrRows ?? []) as any[]).map((c) => `Vorschlag: ${String(c.suggestion).slice(0, 400)}\nKorrektur: ${String(c.final_text).slice(0, 400)}`).join("\n\n");
 
     try {
@@ -234,7 +176,8 @@ export const getMailAiSuggestion = createServerFn({ method: "POST" })
         companyName,
         anrede,
         styleBlock: `STIL: Seriöse, menschliche deutsche E-Mail-Kommunikation (${anrede}-Form), klar gegliedert mit Absätzen.`,
-        personContext: contextLines.join("\n"),
+        personContext: `E-Mail: ${peer}\n${ctx.statusBlock}`,
+        teamNotes: ctx.teamNotes,
         memorySummary: String(memRow?.summary ?? ""),
         faqBlock,
         correctionBlock,

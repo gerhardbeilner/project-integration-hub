@@ -37,6 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 import { ApplicantImportDialog } from "@/components/admin/ApplicantImportDialog";
+import { MassReminderDialog } from "@/components/admin/MassReminderDialog";
 
 /**
  * Bewerbungen — nur applications (Funnel bis Registrierung).
@@ -551,6 +552,7 @@ function AdminBewerbungenPage() {
             </p>
           </div>
         </div>
+        <MassReminderDialog tenants={tenants} />
         <ApplicantImportDialog tenants={tenants} onImported={loadData} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
