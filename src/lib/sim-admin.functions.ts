@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizeSimNumber, simNumberState, type SimNumberState } from "./sim-codes";
+import { anosimAccess, normalizeSimNumber, parseAnosimShareToken, simNumberState, storeAnosimShareToken, type SimNumberState } from "./sim-codes";
 
 async function adminDb(ctx: { supabase: any; userId: string }) {
   const { data: ok, error } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
@@ -18,6 +18,8 @@ export interface SimNumberRow {
   label: string;
   phoneNumber: string;
   hasApiKey: boolean;
+  /** Über einen Anosim-Freigabelink angelegt: Nummer und Laufzeit kommen von Anosim. */
+  viaLink: boolean;
   isActive: boolean;
   expiresAt: string | null;
   state: SimNumberState;
@@ -58,7 +60,8 @@ export const listSimNumbers = createServerFn({ method: "GET" })
         id: c.id,
         label: String(c.label ?? ""),
         phoneNumber: String(c.phone_number ?? ""),
-        hasApiKey: !!String(c.api_key ?? "").trim(),
+        hasApiKey: !!anosimAccess(c.api_key),
+        viaLink: anosimAccess(c.api_key)?.kind === "share",
         isActive: !!c.is_active,
         expiresAt: c.expires_at ?? null,
         state: simNumberState({ isActive: !!c.is_active, expiresAt: c.expires_at ?? null, assigned: !!a }),
@@ -69,7 +72,7 @@ export const listSimNumbers = createServerFn({ method: "GET" })
           .map((m) => ({ id: m.id, from: String(m.from_number ?? ""), body: String(m.body ?? ""), at: m.created_at })),
       };
     });
-    return { numbers, hasSharedKey: list.some((c) => String(c.api_key ?? "").trim()) };
+    return { numbers, hasSharedKey: list.some((c) => anosimAccess(c.api_key)?.kind === "account") };
   });
 
 export const saveSimNumber = createServerFn({ method: "POST" })
@@ -77,42 +80,63 @@ export const saveSimNumber = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({
     id: z.string().uuid().optional(),
     label: z.string().trim().max(80),
-    phoneNumber: z.string().trim().min(5).max(30),
+    /** Anosim-Freigabelink oder dessen Token; ersetzt Nummer, Schlüssel und Laufzeit. */
+    shareLink: z.string().trim().max(400).optional(),
+    phoneNumber: z.string().trim().max(30).optional(),
     apiKey: z.string().trim().max(200).optional(),
     expiresAt: z.string().trim().max(40).nullable().optional(),
   }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await adminDb(context);
-    const phone = normalizeSimNumber(data.phoneNumber);
-    if (phone.replace(/\D/g, "").length < 7) return { ok: false as const, error: "Bitte eine gültige Telefonnummer eintragen." };
+    const patch: Record<string, unknown> = { label: data.label, provider: "anosim", updated_at: new Date().toISOString() };
+    let phone: string;
 
-    let apiKey = (data.apiKey ?? "").trim();
-    if (!apiKey && !data.id) {
-      // Ein Anosim-Konto, viele Nummern: ohne Eingabe gilt der zuletzt hinterlegte Schlüssel.
-      const { data: prev } = await db.from("sms_channels").select("api_key").eq("provider", "anosim").not("api_key", "is", null).order("created_at", { ascending: false }).limit(1);
-      apiKey = String((prev as any[] | null)?.[0]?.api_key ?? "").trim();
-      if (!apiKey) return { ok: false as const, error: "Bitte den Anosim-API-Schlüssel eintragen." };
+    if (data.shareLink) {
+      const token = parseAnosimShareToken(data.shareLink);
+      if (!token) return { ok: false as const, error: "Das ist kein Anosim-Link. Bitte den ganzen Link aus Anosim einfügen." };
+      const { fetchAnosimShare } = await import("./sms-poll.server");
+      const shared = await fetchAnosimShare(token);
+      if (!shared.ok) {
+        console.error("[sim] Freigabelink:", shared.error);
+        return { ok: false as const, error: "Anosim kennt diesen Link nicht oder ist gerade nicht erreichbar." };
+      }
+      phone = normalizeSimNumber(shared.number);
+      patch["phone_number"] = phone;
+      patch["api_key"] = storeAnosimShareToken(token);
+      patch["expires_at"] = shared.endDate;
+    } else {
+      phone = normalizeSimNumber(data.phoneNumber ?? "");
+      if (phone.replace(/\D/g, "").length < 7) return { ok: false as const, error: "Bitte den Anosim-Link oder eine gültige Telefonnummer eintragen." };
+      let apiKey = (data.apiKey ?? "").trim();
+      if (!apiKey && !data.id) {
+        // Ein Anosim-Konto, viele Nummern: ohne Eingabe gilt der zuletzt hinterlegte Konto-Schlüssel.
+        const { data: prev } = await db.from("sms_channels").select("api_key").eq("provider", "anosim").not("api_key", "is", null).order("created_at", { ascending: false }).limit(50);
+        const found = ((prev ?? []) as any[]).map((r) => anosimAccess(r.api_key)).find((x) => x?.kind === "account");
+        apiKey = found?.kind === "account" ? found.key : "";
+        if (!apiKey) return { ok: false as const, error: "Bitte den Anosim-API-Schlüssel eintragen." };
+      }
+      const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+      patch["phone_number"] = phone;
+      // Bei einer Link-Nummer kommt die Laufzeit von Anosim und bleibt unangetastet.
+      if (data.expiresAt !== undefined) patch["expires_at"] = expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt.toISOString() : null;
+      if (apiKey) patch["api_key"] = apiKey;
     }
 
     const { data: same } = await db.from("sms_channels").select("id").eq("provider", "anosim").eq("phone_number", phone).limit(1);
     const existingId = (same as any[] | null)?.[0]?.id as string | undefined;
-    if (existingId && existingId !== data.id) return { ok: false as const, error: "Diese Nummer ist bereits angelegt." };
-
-    const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
-    const patch: Record<string, unknown> = {
-      label: data.label,
-      phone_number: phone,
-      provider: "anosim",
-      expires_at: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt.toISOString() : null,
-      updated_at: new Date().toISOString(),
-    };
-    if (apiKey) patch["api_key"] = apiKey;
+    if (existingId && existingId !== data.id) return { ok: false as const, error: `Die Nummer ${phone} ist bereits angelegt.` };
 
     const res = data.id
       ? await db.from("sms_channels").update(patch).eq("id", data.id)
       : await db.from("sms_channels").insert({ ...patch, is_active: true });
     if (res.error) return { ok: false as const, error: res.error.message };
-    return { ok: true as const };
+
+    if (data.shareLink) {
+      // Vorhandene SMS gleich holen, damit die Karte nicht leer startet (ohne Zuweisung geht nichts in einen Chat).
+      const { runSmsPoll } = await import("./sms-poll.server");
+      await runSmsPoll().catch(() => null);
+    }
+    return { ok: true as const, phoneNumber: phone };
   });
 
 export const setSimNumberActive = createServerFn({ method: "POST" })
@@ -184,20 +208,35 @@ export const searchSimEmployees = createServerFn({ method: "POST" })
     return ((rows ?? []) as any[]).filter((p) => !p.is_blocked).map((p) => ({ userId: p.user_id as string, name: String(p.full_name ?? "") || "Ohne Namen" }));
   });
 
-/** Prüft den hinterlegten Schlüssel einer Nummer und ob Anosim diese Nummer kennt. */
+/** Prüft den hinterlegten Zugang einer Nummer (Freigabelink oder Konto-Schlüssel). */
 export const testSimNumber = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await adminDb(context);
     const { data: ch } = await db.from("sms_channels").select("api_key").eq("id", data.id).maybeSingle();
-    const key = String(ch?.api_key ?? "").trim();
-    const { fetchAnosimSms } = await import("./sms-poll.server");
-    const res = key ? await fetchAnosimSms(key) : { ok: false as const, error: "Kein Schlüssel hinterlegt." };
-    const ok = res.ok;
-    const note = res.ok ? `Verbindung in Ordnung, ${res.list.length} SMS im Anosim-Konto` : "Anosim hat den Schlüssel abgelehnt oder ist nicht erreichbar.";
-    if (!res.ok) console.error("[sim] Test fehlgeschlagen:", res.error);
-    await db.from("sms_channels").update({ last_test_at: new Date().toISOString(), last_test_ok: ok, last_test_note: note }).eq("id", data.id);
+    const access = anosimAccess(ch?.api_key);
+    const { fetchAnosimShare, fetchAnosimSms } = await import("./sms-poll.server");
+    let ok = false;
+    let note = "Kein Zugang hinterlegt.";
+    const patch: Record<string, unknown> = {};
+    if (access?.kind === "share") {
+      const res = await fetchAnosimShare(access.token);
+      ok = res.ok;
+      if (res.ok) {
+        note = `Verbindung in Ordnung, ${res.list.length} SMS auf dieser Nummer`;
+        if (res.endDate) patch["expires_at"] = res.endDate;
+      } else {
+        note = "Anosim kennt den Link nicht mehr oder ist nicht erreichbar.";
+        console.error("[sim] Test fehlgeschlagen:", res.error);
+      }
+    } else if (access?.kind === "account") {
+      const res = await fetchAnosimSms(access.key);
+      ok = res.ok;
+      note = res.ok ? `Verbindung in Ordnung, ${res.list.length} SMS im Anosim-Konto` : "Anosim hat den Schlüssel abgelehnt oder ist nicht erreichbar.";
+      if (!res.ok) console.error("[sim] Test fehlgeschlagen:", res.error);
+    }
+    await db.from("sms_channels").update({ ...patch, last_test_at: new Date().toISOString(), last_test_ok: ok, last_test_note: note }).eq("id", data.id);
     return { ok, note };
   });
 

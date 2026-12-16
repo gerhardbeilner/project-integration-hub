@@ -67,3 +67,36 @@ export function simNumberState(i: { isActive: boolean; expiresAt: string | null;
   if (i.expiresAt && Date.parse(i.expiresAt) < (i.now ?? Date.now())) return "abgelaufen";
   return i.assigned ? "vergeben" : "frei";
 }
+
+/**
+ * Anosim-Freigabelink einer einzelnen Nummer (…/orderbookingshare?token=…). Akzeptiert den
+ * ganzen Link oder nur das Token; null, wenn keines erkennbar ist.
+ */
+export function parseAnosimShareToken(input: string | null | undefined): string | null {
+  const text = String(input ?? "").trim();
+  if (!text) return null;
+  const fromLink = text.match(/[?&]token=([A-Za-z0-9_-]{6,80})(?:[&#]|$)/i);
+  if (fromLink?.[1]) return fromLink[1];
+  if (/^https?:/i.test(text) || text.includes("/")) return null;
+  return /^[A-Za-z0-9_-]{6,80}$/.test(text) ? text : null;
+}
+
+const SHARE_PREFIX = "share:";
+
+/** So liegt ein Freigabelink im Zugangsfeld der Nummer – unterscheidbar vom Konto-Schlüssel. */
+export function storeAnosimShareToken(token: string): string {
+  return `${SHARE_PREFIX}${token}`;
+}
+
+export type AnosimAccess = { kind: "share"; token: string } | { kind: "account"; key: string };
+
+/** Liest das gespeicherte Zugangsfeld: Freigabelink einer Nummer oder Schlüssel des ganzen Kontos. */
+export function anosimAccess(stored: string | null | undefined): AnosimAccess | null {
+  const value = String(stored ?? "").trim();
+  if (!value) return null;
+  if (value.startsWith(SHARE_PREFIX)) {
+    const token = value.slice(SHARE_PREFIX.length).trim();
+    return token ? { kind: "share", token } : null;
+  }
+  return { kind: "account", key: value };
+}

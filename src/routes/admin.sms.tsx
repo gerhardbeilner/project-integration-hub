@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { KeyRound, Loader2, Plus, RefreshCw, Smartphone, UserMinus, UserPlus, Wifi } from "lucide-react";
+import { KeyRound, Link2, Loader2, Plus, RefreshCw, Smartphone, UserMinus, UserPlus, Wifi } from "lucide-react";
 import {
   assignSimNumber, listSimNumbers, pollSimNumbersNow, releaseSimNumber, saveSimNumber, searchSimEmployees,
   setSimNumberActive, testSimNumber, type SimNumberRow,
@@ -57,7 +57,7 @@ function SimNumbersPage() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
         <div className="min-w-0">
           <h1 className="text-2xl font-heading font-semibold flex items-center gap-2"><Smartphone className="h-6 w-6 shrink-0" />SMS-Nummern</h1>
-          <p className="text-sm text-muted-foreground mt-1">Nummern von Anosim anlegen und einem Mitarbeiter zuweisen. Jeder Code, der während der Zuweisung eingeht, landet sofort in seinem Chat.</p>
+          <p className="text-sm text-muted-foreground mt-1">Anosim-Link einfügen und die Nummer einem Mitarbeiter zuweisen. Jeder Code, der während der Zuweisung eingeht, landet sofort in seinem Chat.</p>
         </div>
         <div className="flex flex-wrap gap-2 justify-end">
           <Button variant="outline" onClick={() => pollMutation.mutate()} disabled={pollMutation.isPending} className="gap-2">
@@ -77,7 +77,7 @@ function SimNumbersPage() {
       {query.data && numbers.length === 0 && (
         <Card><CardContent className="py-10 text-center space-y-3">
           <p className="font-medium">Noch keine Nummer angelegt</p>
-          <p className="text-sm text-muted-foreground">Trag deine erste Anosim-Nummer ein, um sie einem Mitarbeiter zuzuweisen.</p>
+          <p className="text-sm text-muted-foreground">Füg den Link deiner ersten Anosim-Nummer ein – Nummer und Laufzeit kommen von selbst.</p>
           <Button onClick={() => setEditing("new")} className="gap-2"><Plus className="h-4 w-4" />Nummer hinzufügen</Button>
         </CardContent></Card>
       )}
@@ -147,7 +147,7 @@ function NumberCard({ n, onEdit, onAssign, onChanged }: { n: SimNumberRow; onEdi
         </div>
 
         {n.lastTestNote && <p className={`text-xs ${n.lastTestOk ? "text-muted-foreground" : "text-destructive"}`}>{n.lastTestNote}</p>}
-        {n.expiresAt && <p className="text-xs text-muted-foreground">Gemietet bis {new Date(n.expiresAt).toLocaleDateString("de-DE")}</p>}
+        {n.expiresAt && <p className="text-xs text-muted-foreground">Gemietet bis {new Date(n.expiresAt).toLocaleDateString("de-DE")}{n.viaLink ? " (von Anosim übernommen)" : ""}</p>}
         <div className="flex flex-wrap gap-2 pt-1">
           <Button size="sm" variant="ghost" onClick={onEdit}>Bearbeiten</Button>
           <Button size="sm" variant="ghost" onClick={() => testMutation.mutate()} disabled={testMutation.isPending || !n.hasApiKey} className="gap-1.5"><Wifi className="h-4 w-4" />Verbindung testen</Button>
@@ -160,13 +160,21 @@ function NumberCard({ n, onEdit, onAssign, onChanged }: { n: SimNumberRow; onEdi
 
 function EditDialog({ row, hasSharedKey, onClose, onSaved }: { row: SimNumberRow | null; hasSharedKey: boolean; onClose: () => void; onSaved: () => void }) {
   const save = useServerFn(saveSimNumber);
+  // Neu und Link-Nummern laufen über den Anosim-Link; alte Nummern behalten Nummer + Konto-Schlüssel.
+  const [manual, setManual] = useState(!!row && !row.viaLink);
+  const [link, setLink] = useState("");
   const [label, setLabel] = useState(row?.label ?? "");
   const [phone, setPhone] = useState(row?.phoneNumber ?? "");
   const [apiKey, setApiKey] = useState("");
   const [expires, setExpires] = useState(row?.expiresAt ? row.expiresAt.slice(0, 10) : "");
+  const linkOptional = !!row?.viaLink;
   const mutation = useMutation({
-    mutationFn: () => save({ data: { ...(row ? { id: row.id } : {}), label, phoneNumber: phone, ...(apiKey.trim() ? { apiKey } : {}), expiresAt: expires || null } }),
-    onSuccess: (r) => { if (r.ok) { toast.success("Nummer gespeichert"); onSaved(); } else toast.error(r.error); },
+    mutationFn: () => save({
+      data: manual
+        ? { ...(row ? { id: row.id } : {}), label, phoneNumber: phone, ...(apiKey.trim() ? { apiKey } : {}), expiresAt: expires || null }
+        : { ...(row ? { id: row.id } : {}), label, ...(link.trim() ? { shareLink: link } : { phoneNumber: phone }) },
+    }),
+    onSuccess: (r) => { if (r.ok) { toast.success(row ? "Nummer gespeichert" : `${r.phoneNumber} hinzugefügt`); onSaved(); } else toast.error(r.error); },
     onError: (e) => toast.error(e.message),
   });
   const keyOptional = !!row || hasSharedKey;
@@ -175,19 +183,38 @@ function EditDialog({ row, hasSharedKey, onClose, onSaved }: { row: SimNumberRow
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{row ? "Nummer bearbeiten" : "Nummer hinzufügen"}</DialogTitle>
-          <DialogDescription>Die Nummer muss in deinem Anosim-Konto gemietet sein.</DialogDescription>
+          <DialogDescription>
+            {manual ? "Die Nummer muss in deinem Anosim-Konto gemietet sein." : "Füg den Link ein, den Anosim dir zu der Nummer gibt. Nummer und Laufzeit werden automatisch übernommen."}
+          </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }}>
-          <div className="space-y-2"><Label htmlFor="sim-phone">Telefonnummer</Label><Input id="sim-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+49 151 …" inputMode="tel" required /></div>
-          <div className="space-y-2"><Label htmlFor="sim-label">Bezeichnung</Label><Input id="sim-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="z. B. Nummer 1" maxLength={80} /></div>
-          <div className="space-y-2">
-            <Label htmlFor="sim-key" className="flex items-center gap-1.5"><KeyRound className="h-3.5 w-3.5" />Anosim-API-Schlüssel</Label>
-            <Input id="sim-key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} required={!keyOptional} placeholder={keyOptional ? "Leer lassen = bisherigen Schlüssel behalten" : "Aus deinem Anosim-Konto"} />
-          </div>
-          <div className="space-y-2"><Label htmlFor="sim-expires">Gemietet bis (optional)</Label><Input id="sim-expires" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></div>
+          {!manual && (
+            <div className="space-y-2">
+              <Label htmlFor="sim-link" className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" />Anosim-Link</Label>
+              <Input id="sim-link" value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" required={!linkOptional}
+                placeholder={linkOptional ? "Leer lassen = bisherigen Link behalten" : "https://anosim.net/api/v1/orderbookingshare?token=…"} />
+              {row?.viaLink && <p className="text-xs text-muted-foreground font-mono">{row.phoneNumber}</p>}
+            </div>
+          )}
+          {manual && <div className="space-y-2"><Label htmlFor="sim-phone">Telefonnummer</Label><Input id="sim-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+49 151 …" inputMode="tel" required /></div>}
+          <div className="space-y-2"><Label htmlFor="sim-label">Bezeichnung (optional)</Label><Input id="sim-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="z. B. Nummer 1" maxLength={80} /></div>
+          {manual && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="sim-key" className="flex items-center gap-1.5"><KeyRound className="h-3.5 w-3.5" />Anosim-API-Schlüssel</Label>
+                <Input id="sim-key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} required={!keyOptional} placeholder={keyOptional ? "Leer lassen = bisherigen Schlüssel behalten" : "Aus deinem Anosim-Konto"} />
+              </div>
+              <div className="space-y-2"><Label htmlFor="sim-expires">Gemietet bis (optional)</Label><Input id="sim-expires" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></div>
+            </>
+          )}
+          {!row && (
+            <button type="button" onClick={() => setManual((m) => !m)} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+              {manual ? "Lieber den Anosim-Link einfügen" : "Ich habe keinen Link, sondern einen Konto-Schlüssel"}
+            </button>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Abbrechen</Button>
-            <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Speichern…" : "Speichern"}</Button>
+            <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Anosim wird abgefragt…" : row ? "Speichern" : "Hinzufügen"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

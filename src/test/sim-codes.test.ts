@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { buildCodeChatMessage, extractSmsCode, normalizeSimNumber, phoneMatchKey, shouldForwardSms, simNumberState } from "@/lib/sim-codes";
+import { anosimAccess, buildCodeChatMessage, extractSmsCode, normalizeSimNumber, parseAnosimShareToken, phoneMatchKey, shouldForwardSms, simNumberState, storeAnosimShareToken } from "@/lib/sim-codes";
 
 describe("SMS-Nummern: Code erkennen", () => {
   it("liest den Code hinter einem Stichwort", () => {
@@ -55,5 +55,26 @@ describe("SMS-Nummern: Nummern und Zustand", () => {
     expect(simNumberState({ isActive: true, expiresAt: "2027-01-01T00:00:00Z", assigned: true, now })).toBe("vergeben");
     expect(simNumberState({ isActive: true, expiresAt: "2026-12-01T00:00:00Z", assigned: true, now })).toBe("abgelaufen");
     expect(simNumberState({ isActive: false, expiresAt: null, assigned: false, now })).toBe("inaktiv");
+  });
+});
+
+describe("SMS-Nummern: Anosim-Link", () => {
+  it("liest das Token aus dem ganzen Link", () => {
+    expect(parseAnosimShareToken("https://anosim.net/api/v1/orderbookingshare?token=ab12cd34ef56ab78")).toBe("ab12cd34ef56ab78");
+    expect(parseAnosimShareToken("  https://anosim.net/api/v1/orderbookingshare?x=1&token=ab12cd34ef56ab78&y=2 ")).toBe("ab12cd34ef56ab78");
+  });
+  it("nimmt auch nur das Token", () => {
+    expect(parseAnosimShareToken("ab12cd34ef56ab78")).toBe("ab12cd34ef56ab78");
+  });
+  it("lehnt Links ohne Token und leere Eingaben ab", () => {
+    expect(parseAnosimShareToken("https://anosim.net/dashboard")).toBeNull();
+    expect(parseAnosimShareToken("")).toBeNull();
+    expect(parseAnosimShareToken("kein link")).toBeNull();
+  });
+  it("unterscheidet gespeicherten Link und Konto-Schlüssel", () => {
+    expect(anosimAccess(storeAnosimShareToken("ab12cd34ef56ab78"))).toEqual({ kind: "share", token: "ab12cd34ef56ab78" });
+    expect(anosimAccess("konto-schluessel-123")).toEqual({ kind: "account", key: "konto-schluessel-123" });
+    expect(anosimAccess(null)).toBeNull();
+    expect(anosimAccess("share:")).toBeNull();
   });
 });

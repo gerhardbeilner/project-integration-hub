@@ -1,6 +1,6 @@
 // Holt neue SMS aller aktiven Anosim-Nummern, speichert sie einmalig und stellt
 // den Code dem Mitarbeiter, dem die Nummer gerade zugewiesen ist, sofort in den Chat.
-import { buildCodeChatMessage, phoneMatchKey, shouldForwardSms } from "./sim-codes";
+import { anosimAccess, buildCodeChatMessage, phoneMatchKey, shouldForwardSms } from "./sim-codes";
 
 export type PollResult = {
   pulled: number;
@@ -20,7 +20,7 @@ type AnosimSms = {
   messageText: string;
 };
 
-type Channel = { id: string; phone_number: string; api_key: string; tenant_id: string | null };
+type Channel = { id: string; phone_number: string; api_key: string; tenant_id: string | null; expires_at: string | null };
 type ActiveAssignment = { user_id: string; assigned_at: string | null; assigned_by: string | null };
 
 // Anosim liefert keine Nachrichten-ID – der Schlüssel muss deshalb stabil aus den Feldern entstehen.
@@ -42,6 +42,36 @@ export async function fetchAnosimSms(apiKey: string): Promise<{ ok: true; list: 
   }
 }
 
+export type AnosimShare = { number: string; endDate: string | null; state: string; list: AnosimSms[] };
+
+/** Freigabelink einer einzelnen Nummer: liefert Nummer, Laufzeit und alle SMS in einer Antwort. */
+export async function fetchAnosimShare(token: string): Promise<({ ok: true } & AnosimShare) | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`https://anosim.net/api/v1/orderbookingshare?token=${encodeURIComponent(token)}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return { ok: false, error: `anosim share ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}` };
+    const json = (await res.json()) as Record<string, unknown> | null;
+    const number = String(json?.["number"] ?? "").trim();
+    if (!number) return { ok: false, error: "anosim share: Antwort ohne Nummer" };
+    const rawEnd = String(json?.["endDate"] ?? "").trim();
+    const endDate = rawEnd && !Number.isNaN(Date.parse(rawEnd)) ? new Date(rawEnd).toISOString() : null;
+    const rawList = Array.isArray(json?.["sms"]) ? (json?.["sms"] as Record<string, unknown>[]) : [];
+    const list = rawList
+      .filter((m) => m && String(m["messageDate"] ?? "").trim())
+      .map((m): AnosimSms => ({
+        simCardNumber: number,
+        messageDate: String(m["messageDate"]),
+        messageSender: String(m["messageSender"] ?? ""),
+        messageText: String(m["messageText"] ?? ""),
+      }));
+    return { ok: true, number, endDate, state: String(json?.["state"] ?? ""), list };
+  } catch (e: any) {
+    return { ok: false, error: `anosim share fetch: ${String(e?.message ?? e)}` };
+  }
+}
+
 export async function runSmsPoll(): Promise<PollResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const sb = supabaseAdmin as any;
@@ -49,7 +79,7 @@ export async function runSmsPoll(): Promise<PollResult> {
 
   const { data: channels, error: chErr } = await sb
     .from("sms_channels")
-    .select("id, phone_number, api_key, tenant_id, is_active")
+    .select("id, phone_number, api_key, tenant_id, is_active, expires_at")
     .eq("provider", "anosim")
     .eq("is_active", true)
     .not("api_key", "is", null);
@@ -91,14 +121,36 @@ export async function runSmsPoll(): Promise<PollResult> {
     const channelByPhone = new Map<string, Channel>();
     for (const c of group) channelByPhone.set(phoneMatchKey(c.phone_number), c);
 
-    const fetched = await fetchAnosimSms(apiKey);
-    if (!fetched.ok) {
-      result.errors.push(fetched.error);
-      continue;
+    const access = anosimAccess(apiKey);
+    if (!access) continue;
+    let list: AnosimSms[];
+    if (access.kind === "share") {
+      const shared = await fetchAnosimShare(access.token);
+      if (!shared.ok) {
+        result.errors.push(shared.error);
+        continue;
+      }
+      // Ein Freigabelink gehört zu genau einer Nummer – die SMS zählen für die gespeicherte Nummer.
+      const own = group[0]?.phone_number ?? shared.number;
+      list = shared.list.map((m) => ({ ...m, simCardNumber: own }));
+      // Laufzeit kommt von Anosim: eine Verlängerung dort gilt ohne Zutun auch hier.
+      if (shared.endDate) {
+        for (const c of group) {
+          if (c.expires_at && Date.parse(c.expires_at) === Date.parse(shared.endDate)) continue;
+          await sb.from("sms_channels").update({ expires_at: shared.endDate }).eq("id", c.id);
+        }
+      }
+    } else {
+      const fetched = await fetchAnosimSms(access.key);
+      if (!fetched.ok) {
+        result.errors.push(fetched.error);
+        continue;
+      }
+      list = fetched.list;
     }
-    result.pulled += fetched.list.length;
+    result.pulled += list.length;
 
-    for (const sms of fetched.list) {
+    for (const sms of list) {
       const ch = channelByPhone.get(phoneMatchKey(sms.simCardNumber));
       if (!ch) continue;
       const assignment = await activeAssignment(ch.id);
