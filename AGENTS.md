@@ -69,3 +69,5 @@ use the editor.
 - The legacy WebID apex redirects before domain lookup or proxying, via webid-sim-server/redirect.ts. Why: the old main domain must not host an identification form.
 - Supabase migration history from the imported repo lives in supabase/legacy-migrations as reference only; the self-hosted DB changes only via supabase/manual-migrations. Why: supabase/migrations is platform-managed in Lovable.
 - Rules scoped to one src/lib module (V2 AI replies, reminders, landing contract, SMS, chat order, funnel, storage paths) live in src/lib/AGENTS.md. Why: root budget.
+
+- Sandbox automation (automation_* tables, src/lib/automation*.ts, bot-runner/automation-worker.ts) never reads legacy bot_* or employee tables; targets are exact origins approved both in the portal and in the worker env, flow versions are immutable, and the worker uses only the fenced automation_claim/tick/report RPCs with its own role. Why: authorised test environments only, and a stale or foreign worker must never act.

@@ -28,3 +28,14 @@
 - [ ] Neues Portal auf den vier Servern tatsächlich einrichten und durchtesten (wartet auf Jenni: DNS-Einträge setzen, Skripte auf den Servern starten)
 - [ ] Unbekannten Ist-Zustand aller vier Server zuerst nur auslesen und danach die fehlenden Einrichtungsschritte bestimmen (wartet auf Jennis Diagnose-Ausgaben; Projektordner auf „zweiteinstanz“ vorhanden, Server-IP und Git-Stand noch offen)
 - [ ] Auf dem Server prüfen: OpenAI-Schlüssel + Modell, Anosim-Abruf alle 30 s (Cron /api/public/sms-poll-cron), Code im Chat
+
+## Automation – lokaler Implementierungsauftrag
+- [x] Vorhandenen Runner, Recording und Tabellen gegen den Gesamtauftrag abgleichen (docs/AUTOMATION-STATUS.md)
+- [x] Sandbox-Datenmodell, unveränderliche Versionen, Admin-Berechtigungen und gefencete Queue vorbereiten
+- [x] Integrierte Bank-/Umgebungs-/Ablaufverwaltung und dynamische Testaufträge
+- [x] Sicherer Worker, gleiche Sitzung bei manueller Übernahme, Livebild, Diagnose und Abbruch
+- [x] Lokale Funktions-/Sicherheitstests (src/test/automation-*)
+- [ ] Testmail gegen echten Mailpit-Server prüfen (wartet auf Mailpit-Adresse)
+- [ ] Aufzeichnung in den Ablaufeditor übernehmen, KI-Vorschläge, automatisches Löschen abgelaufener Bilder (wartet auf Jennis Priorisierung nach erster Abnahme)
+- [ ] Produktivschema prüfen und Migration/Deployment gesondert freigeben (wartet auf Serverzugang/Freigabe)
+- [ ] Offizielle Bank-Sandbox anbinden und abnehmen (wartet auf freigegebene Zieladressen und Sandbox-Dokumentation)

@@ -1,97 +1,54 @@
 #!/usr/bin/env bash
-# Installiert/aktualisiert den Playwright Bot-Runner auf dem Portal-Server.
+# Explicit opt-in installation only; this file is never executed by normal portal deploys.
 set -euo pipefail
-
+[ "${CONFIRM_AUTOMATION_INSTALL:-}" = "sandbox-only" ] || { echo 'Nicht ausgeführt. Erst Schema, isolierten Netzwerkzugang und Worker-Konfiguration abnehmen; dann CONFIRM_AUTOMATION_INSTALL=sandbox-only setzen.' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo 'Installation benötigt root; Browser läuft danach ausschließlich als botrunner.' >&2; exit 1; }
 PROJECT_DIR="${PROJECT_DIR:-/opt/apps/portal}"
 RUNNER_DIR="$PROJECT_DIR/bot-runner"
-ENV_FILE="$PROJECT_DIR/.env.server"
-[ -f "$ENV_FILE" ] || ENV_FILE="$PROJECT_DIR/.env"
-
-if [ ! -d "$RUNNER_DIR" ]; then
-  echo "Bot-Runner-Verzeichnis fehlt: $RUNNER_DIR" >&2
-  exit 1
-fi
-if [ ! -f "$ENV_FILE" ]; then
-  echo "Umgebungsdatei fehlt: $ENV_FILE" >&2
-  exit 1
-fi
-
+ENV_FILE="${AUTOMATION_ENV_FILE:-/etc/portal-automation/worker.env}"
+[ -f "$RUNNER_DIR/automation-worker.ts" ] && [ -f "$ENV_FILE" ] || { echo 'Runner oder dedizierte Konfiguration fehlt.' >&2; exit 1; }
+for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY AUTOMATION_WORKER_TOKEN AUTOMATION_WORKER_ID AUTOMATION_ALLOWED_ORIGINS; do
+ grep -qE "^${key}=.+" "$ENV_FILE" || { echo "Konfiguration fehlt: $key" >&2; exit 1; }
+done
+if grep -qE '^(SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY|JWT_SECRET)=' "$ENV_FILE"; then echo 'Keine administrativen Datenbankschlüssel im Worker erlauben.' >&2; exit 1; fi
+command -v node >/dev/null && node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)' || { echo 'Node.js >=22 erforderlich.' >&2; exit 1; }
+id botrunner >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/portal-automation --shell /usr/sbin/nologin botrunner
+install -d -o botrunner -g botrunner -m 700 /var/lib/portal-automation/browsers
+chown root:root "$ENV_FILE"; chmod 600 "$ENV_FILE"
 cd "$RUNNER_DIR"
-
-echo "==> [1/3] Abhängigkeiten installieren (kann 1-3 Minuten dauern) ..."
-# Node.js 18 ist auf Ubuntu 22.04 Standard, Playwright braucht >= 20.
-# Wir installieren Node.js 22 von Nodesource.
-if ! node -v | grep -qE "v(2[0-9])" >/dev/null 2>&1; then
-  echo "Node.js Version veraltet oder fehlt – installiere Node.js 22 ..."
-  apt-get update
-  apt-get install -y ca-certificates curl gnupg
-  mkdir -p /etc/apt/keyrings
-  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list
-  apt-get update
-  apt-get install nodejs -y
-fi
-
-if ! timeout 600 npm install --omit=dev --no-audit --no-fund --loglevel=notice; then
-  echo "Abhängigkeitsinstallation nach 10 Minuten abgebrochen oder fehlgeschlagen." >&2
-  echo "Bitte Netzwerk/DNS prüfen: curl -I https://registry.npmjs.org/playwright" >&2
-  exit 1
-fi
-echo "==> Abhängigkeiten fertig."
-
-# Browser und Systembibliotheken nur bei der ersten Installation laden.
-echo "==> [2/3] Chromium laden (kann 3-8 Minuten dauern, keine Ausgabe = laeuft) ..."
-if [ ! -d "${PLAYWRIGHT_BROWSERS_PATH:-/root/.cache/ms-playwright}" ]; then
-  npx playwright install --with-deps chromium
-else
-  npx playwright install chromium
-fi
-echo "==> Chromium fertig."
-
-echo "==> [3/3] systemd-Dienst einrichten ..."
-
-
-cat > /etc/systemd/system/bot-runner.service <<EOF
+# bun is used only for dependency management, never to launch the production browser.
+bun install --frozen-lockfile
+node_modules/.bin/playwright install-deps chromium
+runuser -u botrunner -- env PLAYWRIGHT_BROWSERS_PATH=/var/lib/portal-automation/browsers "$RUNNER_DIR/node_modules/.bin/playwright" install chromium
+# Never chmod/chown the whole project or expose .env. Grant the service only read/execute access to runner source/dependencies as needed.
+cat > /etc/systemd/system/bot-runner.service <<UNIT
 [Unit]
-Description=Portal Bot Runner
+Description=Portal Sandbox Automation Worker
 After=network-online.target
 Wants=network-online.target
-
 [Service]
-Type=simple
+User=botrunner
+Group=botrunner
 WorkingDirectory=$RUNNER_DIR
 EnvironmentFile=$ENV_FILE
-Environment=HEADLESS=true
-Environment=REQUIRE_PROXY=true
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node --import tsx server.ts
-Restart=always
-RestartSec=5
-User=root
-StandardOutput=journal
-StandardError=journal
-
+Environment=PLAYWRIGHT_BROWSERS_PATH=/var/lib/portal-automation/browsers
+ExecStart=/usr/bin/node --import tsx automation-worker.ts
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/portal-automation
+UMask=0077
+LimitNOFILE=4096
+MemoryMax=2G
+TasksMax=256
 [Install]
 WantedBy=multi-user.target
-EOF
-
+UNIT
 systemctl daemon-reload
-systemctl enable bot-runner.service
-systemctl restart bot-runner.service
-
-for _ in $(seq 1 20); do
-  if journalctl -u bot-runner.service --since "30 seconds ago" --no-pager 2>/dev/null \
-    | grep -q "Bot-Runner gestartet"; then
-    echo "Bot-Runner ist aktiv und verarbeitet die Queue."
-    exit 0
-  fi
-  if ! systemctl is-active --quiet bot-runner.service; then
-    break
-  fi
-  sleep 1
-done
-
-echo "Bot-Runner-Prozess meldet keinen erfolgreichen Start. Letzte Logs:" >&2
-journalctl -u bot-runner.service -n 50 --no-pager >&2 || true
-systemctl status bot-runner.service --no-pager || true
-exit 1
+systemctl enable --now bot-runner.service
+echo 'Dienst gestartet. Status, Chromium-Sandbox und externe Netzwerkisolierung vor jedem Sandbox-Betrieb separat prüfen.'

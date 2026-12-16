@@ -43,6 +43,7 @@ import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminAiSettingsRouteImport } from './routes/admin.ai-settings'
 import { Route as AdminAnrufeRouteImport } from './routes/admin.anrufe'
 import { Route as AdminAppointmentsRouteImport } from './routes/admin.appointments'
+import { Route as AdminAutomationRouteImport } from './routes/admin.automation'
 import { Route as AdminAutomatischeMailsRouteImport } from './routes/admin.automatische-mails'
 import { Route as AdminBewerbungenRouteImport } from './routes/admin.bewerbungen'
 import { Route as AdminBotsRouteImport } from './routes/admin.bots'
@@ -279,6 +280,11 @@ const AdminAnrufeRoute = AdminAnrufeRouteImport.update({
 const AdminAppointmentsRoute = AdminAppointmentsRouteImport.update({
   id: '/appointments',
   path: '/appointments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAutomationRoute = AdminAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAutomatischeMailsRoute = AdminAutomatischeMailsRouteImport.update({
@@ -670,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai-settings': typeof AdminAiSettingsRoute
   '/admin/anrufe': typeof AdminAnrufeRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/automation': typeof AdminAutomationRoute
   '/admin/automatische-mails': typeof AdminAutomatischeMailsRoute
   '/admin/bewerbungen': typeof AdminBewerbungenRoute
   '/admin/bots': typeof AdminBotsRoute
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/admin/ai-settings': typeof AdminAiSettingsRoute
   '/admin/anrufe': typeof AdminAnrufeRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/automation': typeof AdminAutomationRoute
   '/admin/automatische-mails': typeof AdminAutomatischeMailsRoute
   '/admin/bewerbungen': typeof AdminBewerbungenRoute
   '/admin/bots': typeof AdminBotsRoute
@@ -877,6 +885,7 @@ export interface FileRoutesById {
   '/admin/ai-settings': typeof AdminAiSettingsRoute
   '/admin/anrufe': typeof AdminAnrufeRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/automation': typeof AdminAutomationRoute
   '/admin/automatische-mails': typeof AdminAutomatischeMailsRoute
   '/admin/bewerbungen': typeof AdminBewerbungenRoute
   '/admin/bots': typeof AdminBotsRoute
@@ -982,6 +991,7 @@ export interface FileRouteTypes {
     | '/admin/ai-settings'
     | '/admin/anrufe'
     | '/admin/appointments'
+    | '/admin/automation'
     | '/admin/automatische-mails'
     | '/admin/bewerbungen'
     | '/admin/bots'
@@ -1084,6 +1094,7 @@ export interface FileRouteTypes {
     | '/admin/ai-settings'
     | '/admin/anrufe'
     | '/admin/appointments'
+    | '/admin/automation'
     | '/admin/automatische-mails'
     | '/admin/bewerbungen'
     | '/admin/bots'
@@ -1188,6 +1199,7 @@ export interface FileRouteTypes {
     | '/admin/ai-settings'
     | '/admin/anrufe'
     | '/admin/appointments'
+    | '/admin/automation'
     | '/admin/automatische-mails'
     | '/admin/bewerbungen'
     | '/admin/bots'
@@ -1545,6 +1557,13 @@ declare module '@tanstack/react-router' {
       path: '/appointments'
       fullPath: '/admin/appointments'
       preLoaderRoute: typeof AdminAppointmentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/automation': {
+      id: '/admin/automation'
+      path: '/automation'
+      fullPath: '/admin/automation'
+      preLoaderRoute: typeof AdminAutomationRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/automatische-mails': {
@@ -2097,6 +2116,7 @@ interface AdminRouteChildren {
   AdminAiSettingsRoute: typeof AdminAiSettingsRoute
   AdminAnrufeRoute: typeof AdminAnrufeRoute
   AdminAppointmentsRoute: typeof AdminAppointmentsRoute
+  AdminAutomationRoute: typeof AdminAutomationRoute
   AdminAutomatischeMailsRoute: typeof AdminAutomatischeMailsRoute
   AdminBewerbungenRoute: typeof AdminBewerbungenRoute
   AdminBotsRoute: typeof AdminBotsRoute
@@ -2139,6 +2159,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAiSettingsRoute: AdminAiSettingsRoute,
   AdminAnrufeRoute: AdminAnrufeRoute,
   AdminAppointmentsRoute: AdminAppointmentsRoute,
+  AdminAutomationRoute: AdminAutomationRoute,
   AdminAutomatischeMailsRoute: AdminAutomatischeMailsRoute,
   AdminBewerbungenRoute: AdminBewerbungenRoute,
   AdminBotsRoute: AdminBotsRoute,
