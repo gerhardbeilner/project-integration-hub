@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TestRunForm } from '@/components/admin/AutomationForms';
 import type { Version } from '@/lib/automation';
 afterEach(cleanup);
-const base={flow_id:'f',environment_id:'e',version:1,definition:{fields:[],steps:[],expectedResult:'x'}} as const;
+const base: Pick<Version, 'flow_id' | 'environment_id' | 'version' | 'definition'>={flow_id:'f',environment_id:'e',version:1,definition:{fields:[],steps:[],expectedResult:'x'}};
 const versions:Version[]=[
  {...base,id:'a',name:'Bank A',status:'approved',definition:{...base.definition,fields:[{key:'vorname',label:'Vorname',type:'text',required:true,options:[]}]}},
  {...base,id:'b',name:'Bank B',status:'draft',definition:{...base.definition,fields:[{key:'iban',label:'Test-IBAN',type:'text',required:true,options:[]},{key:'mail',label:'Kontakt-Mail',type:'email',required:true,options:[]}]}},

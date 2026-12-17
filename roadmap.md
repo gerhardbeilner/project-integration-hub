@@ -39,3 +39,7 @@
 - [ ] Aufzeichnung in den Ablaufeditor übernehmen, KI-Vorschläge, automatisches Löschen abgelaufener Bilder (wartet auf Jennis Priorisierung nach erster Abnahme)
 - [ ] Produktivschema prüfen und Migration/Deployment gesondert freigeben (wartet auf Serverzugang/Freigabe)
 - [ ] Offizielle Bank-Sandbox anbinden und abnehmen (wartet auf freigegebene Zieladressen und Sandbox-Dokumentation)
+
+## it 4 tax Firmenwebsite
+- [x] Website als site-26 mit zehn Seiten, kurzer Bewerbung und Kontaktanbindung übernehmen und prüfen
+- [ ] Auf eigenem Server aktivieren und echte Bewerbung/Kontaktmail prüfen (wartet auf Deploy, Firma, endgültige Domain und bestätigte Absender-E-Mail/Resend-Konfiguration)

@@ -18,36 +18,37 @@ import a14 from "./theme-assets/site-22.generated";
 import a15 from "./theme-assets/site-23.generated";
 import a16 from "./theme-assets/site-24.generated";
 import a17 from "./theme-assets/site-25.generated";
-import a18 from "./theme-assets/site-3.generated";
-import a19 from "./theme-assets/site-4.generated";
-import a20 from "./theme-assets/site-5.generated";
-import a21 from "./theme-assets/site-6.generated";
-import a22 from "./theme-assets/site-7.generated";
-import a23 from "./theme-assets/site-8.generated";
-import a24 from "./theme-assets/site-9.generated";
-import a25 from "./theme-assets/theme-10.generated";
-import a26 from "./theme-assets/theme-amber-consult.generated";
-import a27 from "./theme-assets/theme-azb-replica.generated";
-import a28 from "./theme-assets/theme-career-atlas.generated";
-import a29 from "./theme-assets/theme-connect-people.generated";
-import a30 from "./theme-assets/theme-consulting-corporate.generated";
-import a31 from "./theme-assets/theme-device-stack.generated";
-import a32 from "./theme-assets/theme-digital-professional.generated";
-import a33 from "./theme-assets/theme-eilers-replica.generated";
-import a34 from "./theme-assets/theme-emerald-talent.generated";
-import a35 from "./theme-assets/theme-executive-premium.generated";
-import a36 from "./theme-assets/theme-human-business.generated";
-import a37 from "./theme-assets/theme-minimal-professional.generated";
-import a38 from "./theme-assets/theme-mirror-site.generated";
-import a39 from "./theme-assets/theme-modern-business.generated";
-import a40 from "./theme-assets/theme-noir-executive.generated";
-import a41 from "./theme-assets/theme-qa-grid.generated";
-import a42 from "./theme-assets/theme-quality-report.generated";
-import a43 from "./theme-assets/theme-ruby-broker.generated";
-import a44 from "./theme-assets/theme-sapphire-matching.generated";
-import a45 from "./theme-assets/theme-slate-premium.generated";
-import a46 from "./theme-assets/theme-talent-hub.generated";
-import a47 from "./theme-assets/theme-tester-lab.generated";
+import a18 from "./theme-assets/site-26.generated";
+import a19 from "./theme-assets/site-3.generated";
+import a20 from "./theme-assets/site-4.generated";
+import a21 from "./theme-assets/site-5.generated";
+import a22 from "./theme-assets/site-6.generated";
+import a23 from "./theme-assets/site-7.generated";
+import a24 from "./theme-assets/site-8.generated";
+import a25 from "./theme-assets/site-9.generated";
+import a26 from "./theme-assets/theme-10.generated";
+import a27 from "./theme-assets/theme-amber-consult.generated";
+import a28 from "./theme-assets/theme-azb-replica.generated";
+import a29 from "./theme-assets/theme-career-atlas.generated";
+import a30 from "./theme-assets/theme-connect-people.generated";
+import a31 from "./theme-assets/theme-consulting-corporate.generated";
+import a32 from "./theme-assets/theme-device-stack.generated";
+import a33 from "./theme-assets/theme-digital-professional.generated";
+import a34 from "./theme-assets/theme-eilers-replica.generated";
+import a35 from "./theme-assets/theme-emerald-talent.generated";
+import a36 from "./theme-assets/theme-executive-premium.generated";
+import a37 from "./theme-assets/theme-human-business.generated";
+import a38 from "./theme-assets/theme-minimal-professional.generated";
+import a39 from "./theme-assets/theme-mirror-site.generated";
+import a40 from "./theme-assets/theme-modern-business.generated";
+import a41 from "./theme-assets/theme-noir-executive.generated";
+import a42 from "./theme-assets/theme-qa-grid.generated";
+import a43 from "./theme-assets/theme-quality-report.generated";
+import a44 from "./theme-assets/theme-ruby-broker.generated";
+import a45 from "./theme-assets/theme-sapphire-matching.generated";
+import a46 from "./theme-assets/theme-slate-premium.generated";
+import a47 from "./theme-assets/theme-talent-hub.generated";
+import a48 from "./theme-assets/theme-tester-lab.generated";
 
 export const THEME_ASSETS: Record<string, Record<string, string>> = {
   "site-1": a0,
@@ -68,34 +69,35 @@ export const THEME_ASSETS: Record<string, Record<string, string>> = {
   "site-23": a15,
   "site-24": a16,
   "site-25": a17,
-  "site-3": a18,
-  "site-4": a19,
-  "site-5": a20,
-  "site-6": a21,
-  "site-7": a22,
-  "site-8": a23,
-  "site-9": a24,
-  "theme-10": a25,
-  "theme-amber-consult": a26,
-  "theme-azb-replica": a27,
-  "theme-career-atlas": a28,
-  "theme-connect-people": a29,
-  "theme-consulting-corporate": a30,
-  "theme-device-stack": a31,
-  "theme-digital-professional": a32,
-  "theme-eilers-replica": a33,
-  "theme-emerald-talent": a34,
-  "theme-executive-premium": a35,
-  "theme-human-business": a36,
-  "theme-minimal-professional": a37,
-  "theme-mirror-site": a38,
-  "theme-modern-business": a39,
-  "theme-noir-executive": a40,
-  "theme-qa-grid": a41,
-  "theme-quality-report": a42,
-  "theme-ruby-broker": a43,
-  "theme-sapphire-matching": a44,
-  "theme-slate-premium": a45,
-  "theme-talent-hub": a46,
-  "theme-tester-lab": a47,
+  "site-26": a18,
+  "site-3": a19,
+  "site-4": a20,
+  "site-5": a21,
+  "site-6": a22,
+  "site-7": a23,
+  "site-8": a24,
+  "site-9": a25,
+  "theme-10": a26,
+  "theme-amber-consult": a27,
+  "theme-azb-replica": a28,
+  "theme-career-atlas": a29,
+  "theme-connect-people": a30,
+  "theme-consulting-corporate": a31,
+  "theme-device-stack": a32,
+  "theme-digital-professional": a33,
+  "theme-eilers-replica": a34,
+  "theme-emerald-talent": a35,
+  "theme-executive-premium": a36,
+  "theme-human-business": a37,
+  "theme-minimal-professional": a38,
+  "theme-mirror-site": a39,
+  "theme-modern-business": a40,
+  "theme-noir-executive": a41,
+  "theme-qa-grid": a42,
+  "theme-quality-report": a43,
+  "theme-ruby-broker": a44,
+  "theme-sapphire-matching": a45,
+  "theme-slate-premium": a46,
+  "theme-talent-hub": a47,
+  "theme-tester-lab": a48,
 };
