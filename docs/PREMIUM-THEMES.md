@@ -2,14 +2,14 @@
 
 Diese Datei ist verbindlich. Ein Theme, das sie einhält, wird ohne Code-Änderung
 im Portal registriert, im Generator bearbeitbar, in der Vorschau angezeigt und
-live ausgeliefert. Referenz-Implementierung: `src/landing-themes/site-16/`.
+live ausgeliefert. Referenz-Implementierung: `src/landing-themes/site-26/`.
 
 ---
 
 ## 1. Ordnerstruktur
 
 ```text
-src/landing-themes/site-17/          ← nächste freie Nummer (site-16 = Test-Theme)
+src/landing-themes/site-27/          ← nächste freie Nummer
 ├── meta.json                        Pflicht
 ├── template.html                    Pflicht
 ├── style.css                        Pflicht
@@ -21,7 +21,7 @@ src/landing-themes/site-17/          ← nächste freie Nummer (site-16 = Test-T
 ```
 
 Regeln:
-- Ordnername = `meta.json` → `id` (z. B. `site-17`). Nummern ≤ 15 sind belegt und dürfen nicht verändert werden.
+- Ordnername = `meta.json` → `id` (z. B. `site-27`). Bereits vergebene Nummern werden nicht wiederverwendet.
 - Datei- und Ordnernamen nur `A–Z a–z 0–9 . _ -` (keine Leerzeichen, keine Umlaute).
 - Keine externen Build-Tools, kein Framework, kein npm. Reines HTML/CSS/JS.
 
@@ -36,7 +36,7 @@ und erscheint bei „Neue Landing“ in der Theme-Auswahl. Assets werden beim Bu
 
 ```json
 {
-  "id": "site-17",
+  "id": "site-27",
   "kind": "site",
   "standard": "premium-theme-v1",
   "name": "Website-Theme 17",
@@ -233,4 +233,4 @@ Regeln:
    oder Admin → Infrastruktur → „Themes neu laden“.
 6. Live-Seite prüfen: Startseite, Unterseiten, `/assets/…`-Bilder und Schrift, Bewerbungsbutton öffnet Formular.
 
-Bestehende Themes `site-1` … `site-15` und alle `theme-*` bleiben unverändert.
+Die früheren Baukasten-Vorlagen (`site-1` … `site-25`, `theme-*`) wurden entfernt; es gibt nur noch individuell gebaute Firmenwebseiten.

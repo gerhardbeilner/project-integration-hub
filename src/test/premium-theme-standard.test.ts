@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Prüft den Premium-Theme-Standard (docs/PREMIUM-THEMES.md) für alle
-// extern entwickelten Themes site-16, site-17, …
+// Firmenwebseiten unter src/landing-themes/site-N.
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { renderSitePage } from "@/lib/landing-site";
 import { THEME_ASSETS } from "@/lib/theme-assets.generated";
 
 const dir = join(__dirname, "..", "landing-themes");
-const external = readdirSync(dir).filter((d) => /^site-\d+$/.test(d) && Number(d.slice(5)) > 15);
+const external = readdirSync(dir).filter((d) => /^site-\d+$/.test(d));
 
 // Werte, die das System selbst liefert (Branding/Firmendaten/Seiten).
 const BUILTIN = new Set([
@@ -20,7 +20,10 @@ const BUILTIN = new Set([
 ]);
 
 describe("Premium-Theme-Standard", () => {
-  it("Test-Theme site-16 ist vorhanden", () => expect(external).toContain("site-16"));
+  it("nur die neue Firmenwebseite ist registriert", () => {
+    expect(external).toEqual(["site-26"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["site-26"]);
+  });
 
   for (const id of external) {
     const base = join(dir, id);
@@ -88,29 +91,17 @@ describe("Premium-Theme-Standard", () => {
     });
   }
 
-  it("Slot-Werte (kurz, lang, Bild) landen im gerenderten HTML", () => {
-    const theme = getTheme("site-16")!;
+  it("Slot-Werte landen im gerenderten HTML", () => {
+    const theme = getTheme("site-26")!;
     const r = renderSitePage(theme, {
       pages: theme.pages,
-      slug: "",
-      slots: {
-        hero_title: "Neue Überschrift",
-        hero_description: "Ein längerer Absatz\nmit zwei Zeilen.",
-        hero_image: "https://cdn.example.com/neu.jpg",
-        logo_image: "https://cdn.example.com/logo.png",
-      },
+      slug: "kontakt",
+      slots: { contact_email: "kontakt@beispiel-firma.de" },
     });
-    expect(r.html).toContain("Neue Überschrift");
-    expect(r.html).toContain("Ein längerer Absatz");
-    expect(r.html).toContain('src="https://cdn.example.com/neu.jpg"');
-    expect(r.html).toContain('src="https://cdn.example.com/logo.png"');
+    expect(r.html).toContain("kontakt@beispiel-firma.de");
   });
 
   it("entfernt nicht definierte Platzhalter", () => {
     expect(stripUnresolvedPlaceholders("<h1>{{gibt_es_nicht}}Hallo</h1>")).toBe("<h1>Hallo</h1>");
-  });
-
-  it("bestehende Themes site-1 bis site-15 bleiben registriert", () => {
-    for (let i = 1; i <= 15; i++) expect(getTheme(`site-${i}`)?.kind).toBe("site");
   });
 });

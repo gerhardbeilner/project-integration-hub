@@ -23,7 +23,7 @@ echo "=============================================================="
 echo " THEME-CHECK  $(date '+%Y-%m-%d %H:%M:%S')"
 echo "=============================================================="
 fail=0
-for d in "$DIR"/theme-*/; do
+for d in "$DIR"/site-*/; do
   name=$(basename "$d"); tpl="$d/template.html"; meta="$d/meta.json"
   [ -f "$tpl" ] || { echo "$name  !! template.html fehlt"; fail=1; continue; }
   probs=(); hints=()

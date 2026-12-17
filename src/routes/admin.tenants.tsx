@@ -47,9 +47,6 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
   const [imprintText, setImprintText] = useState(tenant?.imprint_text ?? "");
   const [name, setName] = useState(tenant?.name ?? "");
   const [domain, setDomain] = useState(tenant?.domain ?? "");
-  const [domainAliases, setDomainAliases] = useState<string>(
-    ((tenant as any)?.domain_aliases as string[] | undefined ?? []).join("\n")
-  );
   const [primaryColor, setPrimaryColor] = useState(tenant?.primary_color ?? "#000000");
   const [heroTitle, setHeroTitle] = useState(tenant?.hero_title ?? "Werde Teil unseres Teams");
   const [heroSubtitle, setHeroSubtitle] = useState(tenant?.hero_subtitle ?? "");
@@ -94,44 +91,32 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
       toast({ title: "Fehler", description: "Name und Domain sind Pflichtfelder.", variant: "destructive" });
       return;
     }
-    // Erlaubte Domains: Haupt-Domain + alle Aliase + primary_domain
+    // Erlaubte Domains: Haupt-Domain + primary_domain
     const tenantDomain = domain.trim().toLowerCase();
-    const aliasDomainList = domainAliases
-      .split(/[\n,;]+/)
-      .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
-      .filter((s) => s.length > 2);
     const primaryDom = ((tenant as any)?.primary_domain ?? "").toLowerCase().trim();
-    const allowedDomains = [tenantDomain, primaryDom, ...aliasDomainList].filter(Boolean);
+    const allowedDomains = [tenantDomain, primaryDom].filter(Boolean);
     const matchesAllowed = (emailDomain: string) =>
       allowedDomains.some((d) => emailDomain === d || emailDomain.endsWith("." + d));
     if (senderEmail.trim()) {
       const emailDomain = senderEmail.trim().split("@")[1]?.toLowerCase();
       if (emailDomain && !matchesAllowed(emailDomain)) {
-        toast({ title: "Fehler", description: `Absender-E-Mail muss zur Tenant-Domain oder einem Alias passen (${allowedDomains.join(", ")}). Beispiel: info@${tenantDomain}.`, variant: "destructive" });
+        toast({ title: "Fehler", description: `Absender-E-Mail muss zur Domain der Firma passen (${allowedDomains.join(", ")}). Beispiel: info@${tenantDomain}.`, variant: "destructive" });
         return;
       }
     }
     if (companyEmail.trim()) {
       const emailDomain = companyEmail.trim().split("@")[1]?.toLowerCase();
       if (emailDomain && !matchesAllowed(emailDomain)) {
-        toast({ title: "Fehler", description: `Kontakt-E-Mail muss zur Tenant-Domain oder einem Alias passen.`, variant: "destructive" });
+        toast({ title: "Fehler", description: `Kontakt-E-Mail muss zur Domain der Firma passen.`, variant: "destructive" });
         return;
       }
     }
     setLoading(true);
-    // Aliases: pro Zeile eine Domain, getrimmt, dedupliziert, ohne Primary
-    const aliasList = Array.from(new Set(
-      domainAliases
-        .split(/[\n,;]+/)
-        .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
-        .filter((s) => s.length > 2 && s !== domain.trim().toLowerCase())
-    ));
     const payload = {
       privacy_html: privacyText.trim() || null,
       imprint_text: imprintText.trim() || null,
       name: name.trim(),
       domain: domain.trim().toLowerCase(),
-      domain_aliases: aliasList,
       primary_color: primaryColor,
       hero_title: heroTitle.trim(),
       hero_subtitle: heroSubtitle.trim(),
@@ -189,7 +174,7 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
       hasFastLanding = !!(fastRows && fastRows.length);
     }
     if (hasFastLanding) {
-      const dnsHosts = [payload.domain, ...aliasList].map((d) => `portal.${d}`);
+      const dnsHosts = [payload.domain].map((d) => `portal.${d}`);
       for (const portalHost of dnsHosts) {
         try {
           await setDnsFn({ data: { domain: portalHost, ip: PORTAL_SERVER_IP, proxied: true } });
@@ -226,21 +211,6 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
             <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="bcutheme.de" className="mt-1" />
           </div>
         </div>
-        <div>
-          <Label className="text-xs">Fallback-Domains (Aliases)</Label>
-          <Textarea
-            value={domainAliases}
-            onChange={(e) => setDomainAliases(e.target.value)}
-            placeholder={"bcutheme.com\nbcu-portal.de"}
-            className="mt-1 font-mono text-xs"
-            rows={3}
-          />
-          <p className="text-[10px] text-muted-foreground mt-1">
-            Eine Domain pro Zeile. Wird die Primary-Domain (z.B. <code>.de</code>) blockiert oder vom Registrar geflaggt,
-            kannst du jederzeit eine Alias-Domain zur neuen Primary machen — alle neuen Login-Mails gehen dann darüber raus,
-            ohne Code-Deploy. Bewerber, die <code>portal.&lt;alias&gt;</code> aufrufen, landen ebenfalls im richtigen Tenant.
-          </p>
-        </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label className="text-xs">Primärfarbe</Label>
@@ -261,16 +231,15 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
             const ed = senderEmail.trim().split("@")[1]?.toLowerCase();
             if (!ed) return null;
             const td = domain.trim().toLowerCase();
-            const aliases = domainAliases.split(/[\n,;]+/).map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter((s) => s.length > 2);
             const pd = ((tenant as any)?.primary_domain ?? "").toLowerCase().trim();
-            const allowed = [td, pd, ...aliases].filter(Boolean);
+            const allowed = [td, pd].filter(Boolean);
             const ok = allowed.some((d) => ed === d || ed.endsWith("." + d));
             if (ok) return null;
             return (
               <div className="mt-2 flex items-start gap-2 p-2 rounded-md bg-destructive/10 border border-destructive/30">
                 <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
                 <p className="text-[10px] text-foreground">
-                  Sender-Domain <code className="font-mono">{ed}</code> passt nicht zur Tenant-Domain oder einem Alias ({allowed.join(", ")}). Mails landen wahrscheinlich im Spam und Tenant-Isolation ist gefährdet.
+                  Sender-Domain <code className="font-mono">{ed}</code> passt nicht zur Domain der Firma ({allowed.join(", ")}). Mails landen wahrscheinlich im Spam und Tenant-Isolation ist gefährdet.
                 </p>
               </div>
             );
