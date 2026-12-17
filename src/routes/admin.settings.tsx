@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { translateAuthError } from "@/lib/auth-errors";
-import { Lock, Save, Bot, ArrowRight, Building2, History, Server, FileText } from "lucide-react";
+import { Lock, Save, Bot, ArrowRight, Building2, History, Server, FileText, Globe } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminFaqPage } from "@/components/admin/OnboardingFaqSettings";
 import { AiKeyCard } from "@/components/admin/AiKeyCard";
@@ -45,6 +45,7 @@ function AdminSettingsPage() {
       <TabsList className="flex flex-wrap h-auto gap-1"><TabsTrigger value="firmen">Firmen &amp; Domains</TabsTrigger><TabsTrigger value="faq">Onboarding-FAQ</TabsTrigger><TabsTrigger value="auftraege">Aufträge &amp; Bots</TabsTrigger><TabsTrigger value="ki">KI</TabsTrigger><TabsTrigger value="konto">Konto</TabsTrigger></TabsList>
       <TabsContent value="firmen" className="mt-5 grid sm:grid-cols-2 gap-4">
         <Tile to="/admin/tenants" title="Firmen & Domains" desc="Firmendaten, Logo, Absender und Startauftrag" icon={Building2} />
+        <Tile to="/admin/landing-generator" title="Landingpages & Webseiten" desc="Individuelle Firmenwebseiten auswählen, bearbeiten und veröffentlichen" icon={Globe} />
         <Tile to="/admin/infrastructure" title="Infrastruktur" desc="Server und bestehende Websites verwalten" icon={Server} />
       </TabsContent>
       <TabsContent value="faq" className="mt-5"><AdminFaqPage /></TabsContent>

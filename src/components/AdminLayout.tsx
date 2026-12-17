@@ -1,6 +1,6 @@
 import { Outlet, useLocation, useNavigate } from "@/lib/router-compat";
 import { useAuth } from "@/contexts/AuthContext";
-import { LayoutGrid, Users, ClipboardList, CheckSquare, CalendarDays, Wallet, LogOut, MessageCircle, Settings, Phone, PhoneCall, Search, ShieldCheck, LayoutDashboard, Upload, BarChart3, Bot } from "lucide-react";
+import { LayoutGrid, Users, ClipboardList, CheckSquare, CalendarDays, Wallet, LogOut, MessageCircle, Settings, Phone, PhoneCall, Search, ShieldCheck, LayoutDashboard, Upload, BarChart3, Bot, Globe } from "lucide-react";
 import { GlassSidebar, GlassMobileMenuButton, type GlassNavGroup } from "@/components/GlassSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminCommandPalette } from "@/components/AdminCommandPalette";
@@ -35,6 +35,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Auftrags-Übersicht", url: "/admin/tasks", icon: ClipboardList },
       { title: "Automation", url: "/admin/automation", icon: Bot },
+      { title: "Landingpages", url: "/admin/landing-generator", icon: Globe },
       { title: "Prüfungen", url: "/admin/reviews", icon: CheckSquare },
       { title: "Uploads", url: "/admin/uploads", icon: Upload },
     ],
